@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,7 +89,7 @@ private fun supabaseRequest(path: String, method: String, body: JSONObject): JSO
     }
 }
 
-private suspend fun authenticate(identifier: String, password: String, signupName: String?, username: String?): String =
+private fun saveSession(context: android.content.Context, result: JSONObject) {\n    val access = result.optString("access_token")\n    if (access.isNotBlank()) context.getSharedPreferences("wasl_session", 0).edit()\n        .putString("access_token", access)\n        .putString("refresh_token", result.optString("refresh_token"))\n        .putString("user_id", result.optJSONObject("user")?.optString("id").orEmpty())\n        .apply()\n}\n\nprivate suspend fun authenticate(context: android.content.Context, identifier: String, password: String, signupName: String?, username: String?): String =
     withContext(Dispatchers.IO) {
         val isEmail = identifier.contains("@")
         if (signupName != null) {
@@ -138,7 +139,7 @@ private fun AuthScreen() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = remember { SnackbarHostState() }\n    val context = LocalContext.current
     val background = Brush.linearGradient(listOf(Color(0xFF21194E), Color(0xFF151638), Color(0xFF172D60)), start = Offset.Zero, end = Offset(1000f, 1800f))
 
     Box(Modifier.fillMaxSize().background(background)) {
@@ -212,7 +213,7 @@ private fun AuthScreen() {
                     }
                     if (error != null) message = error else scope.launch {
                         busy = true
-                        message = try { authenticate(identifier, password, if (isSignUp) name else null, if (isSignUp) username else null) }
+                        message = try { authenticate(context, identifier, password, if (isSignUp) name else null, if (isSignUp) username else null) }
                         catch (e: Exception) { e.message ?: "حدث خطأ في الاتصال." }
                         finally { busy = false }
                     }
