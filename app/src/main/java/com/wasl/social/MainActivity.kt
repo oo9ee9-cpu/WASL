@@ -106,13 +106,11 @@ private suspend fun authenticate(context: android.content.Context, identifier: S
                 .put("email", identifier.trim())
                 .put("password", password)
                 .put("data", JSONObject().put("full_name", signupName.trim()).put("username", username!!.trim().lowercase()))
-            val result = supabaseRequest("/auth/v1/signup", "POST", payload)
+            val result = supabaseRequest("/functions/v1/register-user", "POST",
+                JSONObject().put("email", identifier.trim()).put("password", password)
+                    .put("full_name", signupName.trim()).put("username", username!!.trim().lowercase()))
             saveSession(context, result)
-            if (result.isNull("access_token")) {
-                "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول."
-            } else {
-                "تم إنشاء الحساب وتسجيل الدخول بنجاح."
-            }
+            "AUTH_SUCCESS"
         } else if (isEmail) {
             val result = supabaseRequest("/auth/v1/token?grant_type=password", "POST",
                 JSONObject().put("email", identifier.trim()).put("password", password))
@@ -133,13 +131,24 @@ private suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.I
 
 @Composable
 private fun WaslApp() {
+    val context = LocalContext.current
+    var authenticated by remember {
+        mutableStateOf(context.getSharedPreferences("wasl_session", 0).getString("access_token", null).isNullOrBlank().not())
+    }
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Color(0xFF29294F), primary = Violet)) {
-        AuthScreen()
+        if (authenticated) {
+            HomeScreen(onSignOut = {
+                context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
+                authenticated = false
+            })
+        } else {
+            AuthScreen(onAuthenticated = { authenticated = true })
+        }
     }
 }
 
 @Composable
-private fun AuthScreen() {
+private fun AuthScreen(onAuthenticated: () -> Unit) {
     var isSignUp by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -226,8 +235,13 @@ private fun AuthScreen() {
                     }
                     if (error != null) message = error else scope.launch {
                         busy = true
-                        message = try { authenticate(context, identifier, password, if (isSignUp) name else null, if (isSignUp) username else null) }
-                        catch (e: Exception) { e.message ?: "حدث خطأ في الاتصال." }
+                        message = try {
+                            val result = authenticate(context, identifier, password, if (isSignUp) name else null, if (isSignUp) username else null)
+                            if (result == "AUTH_SUCCESS" || result == "تم تسجيل الدخول بنجاح.") {
+                                onAuthenticated()
+                                null
+                            } else result
+                        } catch (e: Exception) { e.message ?: "حدث خطأ في الاتصال." }
                         finally { busy = false }
                     }
                 },
@@ -258,6 +272,45 @@ private fun AuthScreen() {
         }
         SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter))
         LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); message = null } }
+    }
+}
+
+
+@Composable
+private fun HomeScreen(onSignOut: () -> Unit) {
+    var selected by remember { mutableStateOf("Home") }
+    val tabs = listOf("Home", "Search", "Create", "Activity", "Profile")
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF21194E), Color(0xFF151638), Color(0xFF172D60))))) {
+        Column(Modifier.fillMaxSize().padding(22.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NetworkMark(Modifier.size(42.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("WASL", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("Sign out", color = Color(0xFFC0A2FF), modifier = Modifier.clickable { onSignOut() })
+            }
+            Spacer(Modifier.height(42.dp))
+            Text("Welcome to WASL 👋", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("You’re connected. Start sharing your moments.", color = Muted, fontSize = 15.sp)
+            Spacer(Modifier.height(28.dp))
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0x337C7B9E)), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Your feed is ready", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Posts from people you follow will appear here.", color = Muted, fontSize = 14.sp)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x337C7B9E)).padding(vertical = 15.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                tabs.forEach { tab ->
+                    Text(tab, color = if (selected == tab) Color(0xFFC0A2FF) else Muted, fontSize = 11.sp,
+                        fontWeight = if (selected == tab) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { selected = tab })
+                }
+            }
+        }
     }
 }
 
