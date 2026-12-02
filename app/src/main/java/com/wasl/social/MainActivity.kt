@@ -278,40 +278,7 @@ private fun AuthScreen(onAuthenticated: () -> Unit) {
 
 @Composable
 private fun HomeScreen(onSignOut: () -> Unit) {
-    var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Search", "Create", "Activity", "Profile")
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF21194E), Color(0xFF151638), Color(0xFF172D60))))) {
-        Column(Modifier.fillMaxSize().padding(22.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NetworkMark(Modifier.size(42.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("WASL", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("Sign out", color = Color(0xFFC0A2FF), modifier = Modifier.clickable { onSignOut() })
-            }
-            Spacer(Modifier.height(42.dp))
-            Text("Welcome to WASL 👋", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("You’re connected. Start sharing your moments.", color = Muted, fontSize = 15.sp)
-            Spacer(Modifier.height(28.dp))
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0x337C7B9E)), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Your feed is ready", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Posts from people you follow will appear here.", color = Muted, fontSize = 14.sp)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x337C7B9E)).padding(vertical = 15.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                tabs.forEach { tab ->
-                    Text(tab, color = if (selected == tab) Color(0xFFC0A2FF) else Muted, fontSize = 11.sp,
-                        fontWeight = if (selected == tab) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { selected = tab })
-                }
-            }
-        }
-    }
+    WaslHomeScreen(onSignOut = onSignOut)
 }
 
 @Composable
