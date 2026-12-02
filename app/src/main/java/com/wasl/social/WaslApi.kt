@@ -38,7 +38,7 @@ internal fun apiRequest(context: Context, path: String, method: String = "GET", 
     } finally { conn.disconnect() }
 }
 
-internal data class WaslUser(val id: String, val username: String, val fullName: String, val avatarUrl: String?)
+data class WaslUser(val id: String, val username: String, val fullName: String, val avatarUrl: String?)
 
 internal fun parseUsers(json: String): List<WaslUser> {
     val arr = JSONObject(json).optJSONArray("users") ?: JSONArray()
