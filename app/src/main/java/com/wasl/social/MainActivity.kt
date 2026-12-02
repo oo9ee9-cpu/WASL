@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -36,6 +35,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val SUPABASE_URL = "https://fmlwcghmqhlgppaxuwdu.supabase.co"
+private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtbHdjZ2htcWhsZ3BwYXh1d2R1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MjE3NjYsImV4cCI6MjA5NTA5Nzc2Nn0.D2Zsf-paXX_pI0EWyoaZGkDO0pwmNAqV5Weh2mCvSno"
 
 private val Night = Color(0xFF10112F)
 private val Muted = Color(0xFFB9B9D2)
@@ -51,6 +59,65 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun supabaseRequest(path: String, method: String, body: JSONObject): JSONObject {
+    val connection = (URL("$SUPABASE_URL$path").openConnection() as HttpURLConnection).apply {
+        requestMethod = method
+        connectTimeout = 15000
+        readTimeout = 20000
+        setRequestProperty("apikey", SUPABASE_ANON_KEY)
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+        doOutput = true
+    }
+    try {
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val json = if (response.isBlank()) JSONObject() else JSONObject(response)
+        if (code !in 200..299) {
+            val detail = json.optString("msg").ifBlank { json.optString("message") }
+                .ifBlank { json.optString("error_description") }
+                .ifBlank { json.optString("error") }
+                .ifBlank { "Request failed ($code)" }
+            throw IllegalStateException(detail)
+        }
+        return json
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private suspend fun authenticate(identifier: String, password: String, signupName: String?, username: String?): String =
+    withContext(Dispatchers.IO) {
+        val isEmail = identifier.contains("@")
+        if (signupName != null) {
+            val payload = JSONObject()
+                .put("email", identifier.trim())
+                .put("password", password)
+                .put("data", JSONObject().put("full_name", signupName.trim()).put("username", username!!.trim().lowercase()))
+            val result = supabaseRequest("/auth/v1/signup", "POST", payload)
+            if (result.isNull("access_token")) {
+                "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول."
+            } else {
+                "تم إنشاء الحساب وتسجيل الدخول بنجاح."
+            }
+        } else if (isEmail) {
+            val result = supabaseRequest("/auth/v1/token?grant_type=password", "POST",
+                JSONObject().put("email", identifier.trim()).put("password", password))
+            "تم تسجيل الدخول بنجاح."
+        } else {
+            val result = supabaseRequest("/functions/v1/username-login", "POST",
+                JSONObject().put("username", identifier.trim().lowercase()).put("password", password))
+            if (result.has("access_token")) "تم تسجيل الدخول بنجاح."
+            else throw IllegalStateException("تعذر تسجيل الدخول باسم المستخدم.")
+        }
+    }
+
+private suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.IO) {
+    supabaseRequest("/auth/v1/recover", "POST", JSONObject().put("email", email.trim()))
+}
+
 @Composable
 private fun WaslApp() {
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Color(0xFF29294F), primary = Violet)) {
@@ -62,12 +129,15 @@ private fun WaslApp() {
 private fun AuthScreen() {
     var isSignUp by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var accepted by remember { mutableStateOf(true) }
+    var accepted by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val background = Brush.linearGradient(listOf(Color(0xFF21194E), Color(0xFF151638), Color(0xFF172D60)), start = Offset.Zero, end = Offset(1000f, 1800f))
 
@@ -88,56 +158,73 @@ private fun AuthScreen() {
             Spacer(Modifier.height(34.dp))
             Text(if (isSignUp) "Welcome to WASL" else "Welcome Back", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Text(if (isSignUp) "Create an account or sign in to start sharing moments." else "Sign in to reconnect with your people.", color = Muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+            Text(if (isSignUp) "Create an account or sign in to start sharing moments." else "Sign in with your username or email.", color = Muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
             Spacer(Modifier.height(27.dp))
             Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0x332F315F)).border(1.dp, Color(0x556B6A9A), CircleShape).padding(4.dp)) {
-                AuthTab("Sign In", !isSignUp, Modifier.weight(1f)) { isSignUp = false; message = null }
                 AuthTab("Create Account", isSignUp, Modifier.weight(1f)) { isSignUp = true; message = null }
+                AuthTab("Sign In", !isSignUp, Modifier.weight(1f)) { isSignUp = false; message = null }
             }
             Spacer(Modifier.height(24.dp))
             if (isSignUp) {
                 AuthField(name, { name = it }, "Full Name", Icons.Default.Person)
                 Spacer(Modifier.height(13.dp))
+                AuthField(username, { username = it.filter { c -> c.isLetterOrDigit() || c == '_' || c == '.' }.take(24) }, "Username (unique)", Icons.Default.Person)
+                Text("3–24 characters • letters, numbers, _ and . • must be unique", color = Muted, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(top = 5.dp, start = 4.dp))
+                Spacer(Modifier.height(13.dp))
             }
-            AuthField(email, { email = it }, "Email Address", Icons.Default.Email)
+            AuthField(identifier, { identifier = it }, if (isSignUp) "Email Address" else "Username or Email", Icons.Default.Email)
             Spacer(Modifier.height(13.dp))
             AuthField(password, { password = it }, "Password", Icons.Default.Lock, true, showPassword) { showPassword = !showPassword }
             if (isSignUp) {
                 Spacer(Modifier.height(13.dp))
                 AuthField(confirm, { confirm = it }, "Confirm Password", Icons.Default.Lock, true)
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(checked = accepted, onCheckedChange = { accepted = it }, colors = CheckboxDefaults.colors(checkedColor = Violet, uncheckedColor = Muted))
-                    Text("I agree to the ", color = Muted, fontSize = 12.sp)
-                    Text("Terms of Service", color = Color(0xFFB6A5FF), fontSize = 12.sp)
-                    Text(" and ", color = Muted, fontSize = 12.sp)
-                    Text("Privacy Policy", color = Color(0xFFB6A5FF), fontSize = 12.sp)
+                    Text("I agree to the Terms of Service and Privacy Policy", color = Muted, fontSize = 11.sp)
                 }
             } else {
                 Spacer(Modifier.height(12.dp))
-                Text("Forgot password?", color = Color(0xFFB6A5FF), fontSize = 13.sp, modifier = Modifier.align(Alignment.End).clickable { message = "Password recovery will be connected to Supabase." })
+                Text("Forgot password?", color = Color(0xFFB6A5FF), fontSize = 13.sp, modifier = Modifier.align(Alignment.End).clickable {
+                    if (!identifier.contains("@")) message = "أدخل بريدك الإلكتروني أولاً لاستعادة كلمة المرور."
+                    else scope.launch {
+                        busy = true
+                        message = try { sendPasswordReset(identifier); "أرسلنا رابط استعادة كلمة المرور إلى بريدك." }
+                        catch (e: Exception) { e.message ?: "تعذر إرسال رابط الاستعادة." }
+                        finally { busy = false }
+                    }
+                })
             }
             Spacer(Modifier.height(18.dp))
             Button(
+                enabled = !busy,
                 onClick = {
-                    message = when {
-                        email.isBlank() || password.isBlank() -> "Enter your email and password."
-                        !email.contains("@") -> "Enter a valid email address."
-                        isSignUp && name.isBlank() -> "Enter your full name."
-                        isSignUp && password != confirm -> "Passwords do not match."
-                        isSignUp && password.length < 8 -> "Use at least 8 characters for your password."
-                        isSignUp && !accepted -> "Please accept the terms to continue."
-                        else -> "UI milestone only: Supabase authentication is not connected yet."
+                    val error = when {
+                        identifier.isBlank() || password.isBlank() -> "أدخل بيانات تسجيل الدخول."
+                        isSignUp && name.isBlank() -> "أدخل اسمك الكامل."
+                        isSignUp && username.length !in 3..24 -> "اسم المستخدم يجب أن يكون بين 3 و24 حرفاً."
+                        isSignUp && !username.matches(Regex("[A-Za-z0-9_.]{3,24}")) -> "اسم المستخدم يقبل الحروف والأرقام و _ و . فقط."
+                        isSignUp && !identifier.contains("@") -> "أدخل بريداً إلكترونياً صحيحاً للتسجيل."
+                        isSignUp && password.length < 8 -> "كلمة المرور يجب أن تكون 8 أحرف على الأقل."
+                        isSignUp && password != confirm -> "كلمتا المرور غير متطابقتين."
+                        isSignUp && !accepted -> "وافق على الشروط وسياسة الخصوصية أولاً."
+                        else -> null
+                    }
+                    if (error != null) message = error else scope.launch {
+                        busy = true
+                        message = try { authenticate(identifier, password, if (isSignUp) name else null, if (isSignUp) username else null) }
+                        catch (e: Exception) { e.message ?: "حدث خطأ في الاتصال." }
+                        finally { busy = false }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(58.dp).shadow(12.dp, RoundedCornerShape(15.dp)),
-                shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent), contentPadding = PaddingValues(0.dp)
+                shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent), contentPadding = PaddingValues(0.dp)
             ) {
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Violet, Purple))), contentAlignment = Alignment.Center) {
-                    Text(if (isSignUp) "Create Account" else "Sign In", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(if (busy) "Please wait..." else if (isSignUp) "Create Account" else "Sign In", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(25.dp))
+            Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HorizontalDivider(Modifier.weight(1f), color = Color(0x557F7DAA))
                 Text("  Or continue with  ", color = Muted, fontSize = 13.sp)
@@ -145,8 +232,8 @@ private fun AuthScreen() {
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                SocialButton("G", Color(0xFF4285F4)) { message = "Google OAuth will be enabled after provider configuration." }
-                SocialButton("f", Color(0xFF2784F4)) { message = "Facebook OAuth will be enabled after Meta and Supabase configuration." }
+                SocialButton("G", Color(0xFF4285F4)) { message = "يتطلب تسجيل Google إعداد OAuth في Supabase وGoogle Cloud." }
+                SocialButton("f", Color(0xFF2784F4)) { message = "يتطلب تسجيل Facebook إعداد OAuth في Supabase وMeta." }
             }
             Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
