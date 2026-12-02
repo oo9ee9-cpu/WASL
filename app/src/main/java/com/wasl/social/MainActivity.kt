@@ -89,7 +89,16 @@ private fun supabaseRequest(path: String, method: String, body: JSONObject): JSO
     }
 }
 
-private fun saveSession(context: android.content.Context, result: JSONObject) {\n    val access = result.optString("access_token")\n    if (access.isNotBlank()) context.getSharedPreferences("wasl_session", 0).edit()\n        .putString("access_token", access)\n        .putString("refresh_token", result.optString("refresh_token"))\n        .putString("user_id", result.optJSONObject("user")?.optString("id").orEmpty())\n        .apply()\n}\n\nprivate suspend fun authenticate(context: android.content.Context, identifier: String, password: String, signupName: String?, username: String?): String =
+private fun saveSession(context: android.content.Context, result: JSONObject) {
+    val access = result.optString("access_token")
+    if (access.isNotBlank()) context.getSharedPreferences("wasl_session", 0).edit()
+        .putString("access_token", access)
+        .putString("refresh_token", result.optString("refresh_token"))
+        .putString("user_id", result.optJSONObject("user")?.optString("id").orEmpty())
+        .apply()
+}
+
+private suspend fun authenticate(context: android.content.Context, identifier: String, password: String, signupName: String?, username: String?): String =
     withContext(Dispatchers.IO) {
         val isEmail = identifier.contains("@")
         if (signupName != null) {
@@ -98,7 +107,7 @@ private fun saveSession(context: android.content.Context, result: JSONObject) {\
                 .put("password", password)
                 .put("data", JSONObject().put("full_name", signupName.trim()).put("username", username!!.trim().lowercase()))
             val result = supabaseRequest("/auth/v1/signup", "POST", payload)
-            if (result.isNull("access_token")) {
+            saveSession(context, result)\n            if (result.isNull("access_token")) {
                 "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول."
             } else {
                 "تم إنشاء الحساب وتسجيل الدخول بنجاح."
@@ -106,11 +115,11 @@ private fun saveSession(context: android.content.Context, result: JSONObject) {\
         } else if (isEmail) {
             val result = supabaseRequest("/auth/v1/token?grant_type=password", "POST",
                 JSONObject().put("email", identifier.trim()).put("password", password))
-            "تم تسجيل الدخول بنجاح."
+            saveSession(context, result)\n            "تم تسجيل الدخول بنجاح."
         } else {
             val result = supabaseRequest("/functions/v1/username-login", "POST",
                 JSONObject().put("username", identifier.trim().lowercase()).put("password", password))
-            if (result.has("access_token")) "تم تسجيل الدخول بنجاح."
+            saveSession(context, result)\n            if (result.has("access_token")) "تم تسجيل الدخول بنجاح."
             else throw IllegalStateException("تعذر تسجيل الدخول باسم المستخدم.")
         }
     }
@@ -139,7 +148,8 @@ private fun AuthScreen() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }\n    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
     val background = Brush.linearGradient(listOf(Color(0xFF21194E), Color(0xFF151638), Color(0xFF172D60)), start = Offset.Zero, end = Offset(1000f, 1800f))
 
     Box(Modifier.fillMaxSize().background(background)) {
