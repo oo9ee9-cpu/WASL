@@ -107,7 +107,8 @@ private suspend fun authenticate(context: android.content.Context, identifier: S
                 .put("password", password)
                 .put("data", JSONObject().put("full_name", signupName.trim()).put("username", username!!.trim().lowercase()))
             val result = supabaseRequest("/auth/v1/signup", "POST", payload)
-            saveSession(context, result)\n            if (result.isNull("access_token")) {
+            saveSession(context, result)
+            if (result.isNull("access_token")) {
                 "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول."
             } else {
                 "تم إنشاء الحساب وتسجيل الدخول بنجاح."
@@ -115,11 +116,13 @@ private suspend fun authenticate(context: android.content.Context, identifier: S
         } else if (isEmail) {
             val result = supabaseRequest("/auth/v1/token?grant_type=password", "POST",
                 JSONObject().put("email", identifier.trim()).put("password", password))
-            saveSession(context, result)\n            "تم تسجيل الدخول بنجاح."
+            saveSession(context, result)
+            "تم تسجيل الدخول بنجاح."
         } else {
             val result = supabaseRequest("/functions/v1/username-login", "POST",
                 JSONObject().put("username", identifier.trim().lowercase()).put("password", password))
-            saveSession(context, result)\n            if (result.has("access_token")) "تم تسجيل الدخول بنجاح."
+            saveSession(context, result)
+            if (result.has("access_token")) "تم تسجيل الدخول بنجاح."
             else throw IllegalStateException("تعذر تسجيل الدخول باسم المستخدم.")
         }
     }
