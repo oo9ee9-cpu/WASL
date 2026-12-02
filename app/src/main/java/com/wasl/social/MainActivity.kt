@@ -191,7 +191,7 @@ private fun AuthScreen(onAuthenticated: () -> Unit) {
             if (isSignUp) {
                 AuthField(name, { name = it }, "Full Name", Icons.Default.Person)
                 Spacer(Modifier.height(13.dp))
-                AuthField(username, { username = it.filter { c -> c.isLetterOrDigit() || c == '_' || c == '.' }.take(24) }, "Username (unique)", Icons.Default.Person)
+                AuthField(username, { username = it.filter { ch -> ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '_' || ch == '.' }.take(24) }, "Username (unique)", Icons.Default.Person)
                 Text("3–24 characters • letters, numbers, _ and . • must be unique", color = Muted, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(top = 5.dp, start = 4.dp))
                 Spacer(Modifier.height(13.dp))
             }
