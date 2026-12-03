@@ -70,10 +70,10 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     }
 
     suspend fun loadFactors() = withContext(Dispatchers.IO) {
-        val result = JSONObject(apiRequest(context, "/auth/v1/factors"))
-        val all = result.optJSONArray("all")
-        factorId = (0 until (all?.length() ?: 0)).mapNotNull { i ->
-            all?.optJSONObject(i)?.takeIf { it.optString("factor_type") == "totp" && it.optString("status") == "verified" }?.optString("id")
+        val raw = apiRequestWithSessionRefresh(context, "/rest/v1/auth/factors?select=id,factor_type,status")
+        val all = org.json.JSONArray(raw)
+        factorId = (0 until all.length()).mapNotNull { i ->
+            all.optJSONObject(i)?.takeIf { it.optString("factor_type") == "totp" && it.optString("status") == "verified" }?.optString("id")
         }.firstOrNull()
     }
 
@@ -105,11 +105,65 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
             }
             SettingsPage.CHATS -> {
-                PrefSwitch(prefs, "chat_preview", "معاينة نص الرسائل", "حفظ خيار عرض مقتطف الرسالة في قائمة المحادثات.", true)
+                var textSize by remember { mutableFloatStateOf(prefs.getFloat("chat_text_size", 16f)) }
+                var bubbleRadius by remember { mutableFloatStateOf(prefs.getFloat("chat_bubble_radius", 18f)) }
+                var theme by remember { mutableIntStateOf(prefs.getInt("chat_theme", 0)) }
+                var listStyle by remember { mutableIntStateOf(prefs.getInt("chat_list_style", 0)) }
+                SectionTitle("حجم خط الرسائل")
+                Card(colors = CardDefaults.cardColors(containerColor = SetCard), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("معاينة الرسالة: صباح الخير! ما الوقت الآن؟", color = Color.White, fontSize = textSize.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Slider(value = textSize, onValueChange = { textSize = it; prefs.edit().putFloat("chat_text_size", it).apply() }, valueRange = 12f..24f, modifier = Modifier.weight(1f))
+                            Text(textSize.toInt().toString(), color = SetBlue, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                SectionTitle("مظهر المحادثة")
+                Card(colors = CardDefaults.cardColors(containerColor = SetCard), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Box(Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF182633), RoundedCornerShape(12.dp)).padding(12.dp)) {
+                            Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("المطور", color = Color(0xFF76D5CB), fontSize = 12.sp)
+                                Surface(color = Color(0xFF30424E), shape = RoundedCornerShape(14.dp)) { Text("صباح الخير!", color = Color.White, modifier = Modifier.padding(10.dp), fontSize = textSize.sp) }
+                            }
+                            Surface(Modifier.align(Alignment.BottomEnd), color = listOf(Color(0xFF367FE0), Color(0xFF238E9B), Color(0xFF6553D9), Color(0xFF3C6F92), Color(0xFF52606B))[theme], shape = RoundedCornerShape(16.dp)) {
+                                Text("الوقت صباح هنا في دبي ✓✓", color = Color.White, modifier = Modifier.padding(10.dp), fontSize = textSize.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text("استدارة فقاعات الرسائل", color = SetMuted)
+                        Slider(value = bubbleRadius, onValueChange = { bubbleRadius = it; prefs.edit().putFloat("chat_bubble_radius", it).apply() }, valueRange = 8f..28f)
+                    }
+                }
+                SectionTitle("لون النمط")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Color(0xFF367FE0), Color(0xFF238E9B), Color(0xFF6553D9), Color(0xFF3C6F92), Color(0xFF52606B)).forEachIndexed { index, color ->
+                        Box(Modifier.weight(1f).height(62.dp).background(color, RoundedCornerShape(12.dp)).clickable { theme = index; prefs.edit().putInt("chat_theme", index).apply() }, contentAlignment = Alignment.Center) {
+                            if (theme == index) Icon(Icons.Default.CheckCircle, null, tint = Color.White)
+                        }
+                    }
+                }
+                PrefSwitch(prefs, "chat_day_mode", "التبديل للوضع النهاري", "تفعيل المظهر الفاتح للمحادثات عند تشغيله.", false)
+                SectionTitle("عرض قائمة المحادثات")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("سطران اثنان", "ثلاثة أسطر").forEachIndexed { index, label ->
+                        Card(Modifier.weight(1f).clickable { listStyle = index; prefs.edit().putInt("chat_list_style", index).apply() }, colors = CardDefaults.cardColors(containerColor = if (listStyle == index) Color(0xFF294B63) else SetCard)) {
+                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(if (index == 0) Icons.Default.ViewHeadline else Icons.Default.Reorder, null, tint = SetBlue, modifier = Modifier.size(32.dp))
+                                Text(label, color = Color.White, fontSize = 12.sp)
+                                if (listStyle == index) Icon(Icons.Default.RadioButtonChecked, null, tint = SetBlue)
+                            }
+                        }
+                    }
+                }
+                SectionTitle("الرسائل والوسائط")
+                PrefSwitch(prefs, "chat_preview", "معاينة نص الرسائل", "إظهار مقتطف الرسالة في قائمة المحادثات.", true)
+                PrefSwitch(prefs, "chat_enter_send", "إرسال بمفتاح الإدخال", "تفضيل زر Enter للإرسال.", false)
+                PrefSwitch(prefs, "chat_autoplay_gifs", "تشغيل الصور المتحركة تلقائياً", "تفضيل تشغيل GIF داخل المحادثة.", true)
+                PrefSwitch(prefs, "chat_save_gallery", "حفظ الوسائط في المعرض", "حفظ الوسائط المستلمة تلقائياً غير مفعّل بعد.", false)
                 PrefSwitch(prefs, "chat_vibrate", "الاهتزاز داخل المحادثات", "تفضيل الاهتزاز عند التفاعل.", true)
-                PrefSwitch(prefs, "chat_enter_send", "الإرسال بزر Enter", "تفضيل استخدام زر الإدخال للإرسال.", false)
-                PrefSwitch(prefs, "chat_large_text", "نص أكبر", "حفظ تفضيل حجم النص للمحادثات.", false)
-                Text("تُحفظ هذه الخيارات على هذا الجهاز.", color = SetMuted, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                Text("يتم حفظ المظهر والتفضيلات على هذا الجهاز. بعض الخيارات المرئية تحتاج ربطاً لاحقاً بمكوّن عرض الرسائل والوسائط.", color = SetMuted, fontSize = 12.sp)
             }
             SettingsPage.PRIVACY -> {
                 PrefSwitch(prefs, "privacy_phone_discoverable", "السماح بالعثور عليّ برقم الهاتف", "تفضيل خصوصية محلي؛ لا يغيّر ظهور رقمك في الخادم حالياً.", false)
@@ -258,6 +312,12 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         }
         Spacer(Modifier.height(30.dp))
     }
+}
+
+@Composable
+@Composable
+private fun SectionTitle(title: String) {
+    Text(title, color = SetBlue, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 16.dp, bottom = 8.dp))
 }
 
 @Composable
