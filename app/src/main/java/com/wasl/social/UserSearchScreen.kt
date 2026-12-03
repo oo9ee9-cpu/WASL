@@ -24,8 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 @Composable
@@ -42,26 +40,14 @@ fun UserSearchScreen(onBack: () -> Unit, onOpenUser: (WaslUser) -> Unit) {
         delay(300); loading = true
         try {
             users = withContext(Dispatchers.IO) {
-                val access = context.getSharedPreferences("wasl_session", 0).getString("access_token", null)
-                    ?: throw IllegalStateException("انتهت جلسة الدخول، سجّل الدخول مجدداً.")
                 val pattern = URLEncoder.encode("*$q*", "UTF-8")
-                val url = "$WASL_URL/rest/v1/profiles?select=id,username,full_name,avatar_url&username=ilike.$pattern&order=username.asc&limit=30"
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 12000; readTimeout = 15000
-                    setRequestProperty("apikey", WASL_ANON)
-                    setRequestProperty("Authorization", "Bearer $access")
-                    setRequestProperty("Accept", "application/json")
-                }
-                try {
-                    val code = conn.responseCode
-                    val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    if (code !in 200..299) throw IllegalStateException("تعذر البحث في قاعدة البيانات ($code).")
-                    val rows = JSONArray(raw)
-                    (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
-                        WaslUser(row.optString("id"), row.optString("username"), row.optString("full_name"),
-                            row.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" })
-                    } }
-                } finally { conn.disconnect() }
+                val path = "/rest/v1/profiles?select=id,username,full_name,avatar_url&username=ilike.$pattern&order=username.asc&limit=30"
+                val raw = apiGetWithSessionRefresh(context, path)
+                val rows = JSONArray(raw)
+                (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
+                    WaslUser(row.optString("id"), row.optString("username"), row.optString("full_name"),
+                        row.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" })
+                } }
             }
         } catch (e: Exception) { error = e.message ?: "حدث خطأ أثناء البحث." }
         finally { loading = false }
