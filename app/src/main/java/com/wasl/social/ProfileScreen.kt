@@ -138,7 +138,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                             val newAvatar = selectedImage?.let { uri ->
                                 withContext(Dispatchers.IO) {
                                     val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                                    uploadWaslAvatar(context, uri, userId, mime)
+                                    run { apiRequestWithSessionRefresh(context, "/auth/v1/user"); uploadWaslAvatar(context, uri, userId, mime) }
                                 }
                             }
                             val body = JSONObject()
@@ -147,9 +147,10 @@ fun ProfileScreen(onBack: () -> Unit) {
                                 .put("bio", bio.trim())
                             if (newAvatar != null) body.put("avatar_url", newAvatar)
                             withContext(Dispatchers.IO) {
-                                apiRequest(context, "/rest/v1/profiles?id=eq.$userId", "PATCH", body)
+                                apiRequestWithSessionRefresh(context, "/rest/v1/profiles?id=eq.$userId", "PATCH", body)
                             }
                             if (newAvatar != null) avatarUrl = newAvatar
+                            imageBitmap = null
                             selectedImage = null
                             message = "تم حفظ بيانات الملف الشخصي بنجاح."
                         } catch (e: Exception) {
