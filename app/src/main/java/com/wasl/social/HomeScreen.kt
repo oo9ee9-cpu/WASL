@@ -75,10 +75,9 @@ private fun TelegramConversationList(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
-        // Compact phone-sized Telegram toolbar
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 62.dp)
-                .background(TgHeader).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().height(60.dp).background(TgHeader)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
@@ -114,12 +113,7 @@ private fun TelegramConversationList(
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
 
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            // Archived chats row intentionally removed.
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
             item {
                 TelegramConversationRow(
                     title = "الرسائل المحفوظة",
@@ -129,7 +123,7 @@ private fun TelegramConversationList(
                     onClick = onSaved
                 )
             }
-            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
                 TelegramConversationRow(
                     title = "WASL Official",
@@ -139,7 +133,7 @@ private fun TelegramConversationList(
                     onClick = onOfficial
                 )
             }
-            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
                 Box(Modifier.fillMaxWidth().padding(top = 26.dp), contentAlignment = Alignment.Center) {
                     Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = TgMuted, fontSize = 13.sp)
@@ -229,7 +223,7 @@ private fun TelegramConversationRow(
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = TgText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = TgText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (verified) {
                     Spacer(Modifier.width(5.dp))
                     Icon(Icons.Default.Verified, null, tint = TgBlue, modifier = Modifier.size(17.dp))
@@ -253,8 +247,8 @@ private fun TelegramNavigation(
 ) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
-            .height(68.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xFF223242)).padding(3.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp).height(66.dp)
+            .clip(RoundedCornerShape(28.dp)).background(Color(0xFF223242)).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TelegramNavigationItem(Icons.Default.ChatBubble, "المحادثات", selected == 0, onChats)
@@ -272,7 +266,7 @@ private fun RowScope.TelegramNavigationItem(
     onClick: () -> Unit
 ) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(23.dp))
             .background(if (selected) Color(0xFF29445B) else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 1.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
