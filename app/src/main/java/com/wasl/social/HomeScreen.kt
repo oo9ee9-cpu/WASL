@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, SEARCH, SAVED, CONVERSATION, OFFICIAL }
+private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -57,7 +57,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)\n                HomePage.PROFILE -> ProfileScreen(onBack = ::showChats)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
@@ -79,7 +79,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 onChats = ::showChats,
                 onContacts = { page = HomePage.CONTACTS },
                 onSettings = { page = HomePage.SETTINGS },
-                onProfile = { page = HomePage.SETTINGS }
+                onProfile = { page = HomePage.PROFILE }
             )
         }
     }
