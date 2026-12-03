@@ -75,28 +75,26 @@ private fun TelegramConversationList(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
-        // Telegram-inspired compact toolbar
+        // Compact phone-sized Telegram toolbar
         Row(
-            Modifier.fillMaxWidth().background(TgHeader).padding(start = 16.dp, end = 7.dp, top = 5.dp, bottom = 5.dp),
+            Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 62.dp)
+                .background(TgHeader).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(46.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
-                Text("W", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Box(Modifier.size(40.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
+                Text("W", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text("يتم الاتصال...", color = TgText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("WASL", color = TgMuted, fontSize = 11.sp)
+                Text("يتم الاتصال...", color = TgText, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("WASL", color = TgMuted, fontSize = 10.sp)
             }
-            IconButton(onClick = onSearch) {
-                Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(26.dp))
-            }
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Default.Lock, contentDescription = "الخصوصية", tint = Color.White, modifier = Modifier.size(24.dp))
+            IconButton(onClick = onSearch, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "المزيد", tint = Color.White, modifier = Modifier.size(25.dp))
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "المزيد", tint = Color.White, modifier = Modifier.size(23.dp))
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuExpanded = false; onSearch() })
@@ -107,7 +105,52 @@ private fun TelegramConversationList(
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp)
+                .height(46.dp).clip(RoundedCornerShape(25.dp)).background(TgSearch)
+                .clickable(onClick = onSearch).padding(horizontal = 15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("البحث في المحادثات", color = TgMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
+        }
+
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            // Archived chats row intentionally removed.
+            item {
+                TelegramConversationRow(
+                    title = "الرسائل المحفوظة",
+                    subtitle = "مساحتك الخاصة لحفظ الرسائل والصور والملفات",
+                    time = "",
+                    saved = true,
+                    onClick = onSaved
+                )
+            }
+            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item {
+                TelegramConversationRow(
+                    title = "WASL Official",
+                    subtitle = "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.",
+                    time = "الآن",
+                    verified = true,
+                    onClick = onOfficial
+                )
+            }
+            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item {
+                Box(Modifier.fillMaxWidth().padding(top = 26.dp), contentAlignment = Alignment.Center) {
+                    Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = TgMuted, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelegramConversationRow
                 .clip(RoundedCornerShape(28.dp)).background(TgSearch)
                 .clickable(onClick = onSearch).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -176,12 +219,12 @@ private fun TelegramConversationRow(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(62.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
-            if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(31.dp))
-            else Text("W", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+        Box(Modifier.size(56.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
+            if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            else Text("W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
@@ -195,7 +238,7 @@ private fun TelegramConversationRow(
                 if (time.isNotBlank()) Text(time, color = TgMuted, fontSize = 11.sp)
             }
             Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = TgMuted, fontSize = 13.sp, maxLines = 2)
+            Text(subtitle, color = TgMuted, fontSize = 12.sp, maxLines = 2)
         }
     }
 }
@@ -210,8 +253,8 @@ private fun TelegramNavigation(
 ) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 7.dp)
-            .clip(RoundedCornerShape(32.dp)).background(Color(0xFF223242)).padding(4.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .height(68.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xFF223242)).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TelegramNavigationItem(Icons.Default.ChatBubble, "المحادثات", selected == 0, onChats)
@@ -231,11 +274,11 @@ private fun RowScope.TelegramNavigationItem(
     Column(
         Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
             .background(if (selected) Color(0xFF29445B) else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
+            .clickable(onClick = onClick).padding(horizontal = 1.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = if (selected) TgBlue else Color(0xFFAFBBC7), modifier = Modifier.size(25.dp))
-        Spacer(Modifier.height(3.dp))
-        Text(label, color = if (selected) TgBlue else Color(0xFFD3DCE4), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        Icon(icon, contentDescription = label, tint = if (selected) TgBlue else Color(0xFFAFBBC7), modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = if (selected) TgBlue else Color(0xFFD3DCE4), fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }
