@@ -32,7 +32,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
     var page by remember { mutableStateOf(HomePage.CHATS) }
     var selectedUser by remember { mutableStateOf<WaslUser?>(null) }
     fun showChats() { page = HomePage.CHATS }
-    Column(Modifier.fillMaxSize().background(TgBackground)) {
+    Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
                 HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
@@ -76,7 +76,7 @@ private fun TelegramConversationList(
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
         Row(
-            Modifier.fillMaxWidth().height(60.dp).background(TgHeader)
+            Modifier.fillMaxWidth().height(58.dp).background(TgHeader)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -85,11 +85,11 @@ private fun TelegramConversationList(
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text("يتم الاتصال...", color = TgText, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("WASL", color = TgMuted, fontSize = 10.sp)
+                Text("WASL", color = TgText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("المحادثات", color = TgMuted, fontSize = 11.sp)
             }
             IconButton(onClick = onSearch, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(21.dp))
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
@@ -187,7 +187,7 @@ private fun TelegramNavigation(
 ) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 5.dp).height(66.dp)
+            .padding(horizontal = 14.dp, vertical = 4.dp).height(62.dp)
             .clip(RoundedCornerShape(28.dp)).background(Color(0xFF223242)).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
