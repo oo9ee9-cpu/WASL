@@ -144,66 +144,6 @@ private fun TelegramConversationList(
 }
 
 @Composable
-private fun TelegramConversationRow
-                .clip(RoundedCornerShape(28.dp)).background(TgSearch)
-                .clickable(onClick = onSearch).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("البحث في المحادثات", color = TgMuted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(23.dp))
-        }
-
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onContacts).padding(horizontal = 17.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF40576B)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Archive, null, tint = Color.White, modifier = Modifier.size(27.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("المحادثات المؤرشفة", color = TgText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("المحادثات المؤرشفة", color = TgMuted, fontSize = 13.sp)
-                    }
-                }
-            }
-            item { HorizontalDivider(color = Color(0x223E5060), thickness = 0.7.dp) }
-            item {
-                TelegramConversationRow(
-                    title = "الرسائل المحفوظة",
-                    subtitle = "مساحتك الخاصة لحفظ الرسائل والصور والملفات",
-                    time = "",
-                    saved = true,
-                    onClick = onSaved
-                )
-            }
-            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
-            item {
-                TelegramConversationRow(
-                    title = "WASL Official",
-                    subtitle = "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.",
-                    time = "الآن",
-                    verified = true,
-                    onClick = onOfficial
-                )
-            }
-            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
-            item {
-                Box(Modifier.fillMaxWidth().padding(top = 30.dp), contentAlignment = Alignment.Center) {
-                    Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = TgMuted, fontSize = 13.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TelegramConversationRow(
     title: String,
     subtitle: String,
