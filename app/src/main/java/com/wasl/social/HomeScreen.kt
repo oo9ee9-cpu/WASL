@@ -57,7 +57,8 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)\n                HomePage.PROFILE -> ProfileScreen(onBack = ::showChats)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.PROFILE -> ProfileScreen(onBack = ::showChats)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
