@@ -212,7 +212,7 @@ private fun TelegramBottomBar(selected: Int, onChats: () -> Unit, onContacts: ()
 @Composable
 private fun TelegramNavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
+        Modifier.fillMaxWidth(0.25f).clip(RoundedCornerShape(25.dp))
             .background(if (selected) Color(0xFF29445B) else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
