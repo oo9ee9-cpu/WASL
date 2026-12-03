@@ -43,8 +43,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val SUPABASE_URL = "https://fmlwcghmqhlgppaxuwdu.supabase.co"
-private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtbHdjZ2htcWhsZ3BwYXh1d2R1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MjE3NjYsImV4cCI6MjA5NTA5Nzc2Nn0.D2Zsf-paXX_pI0EWyoaZGkDO0pwmNAqV5Weh2mCvSno"
+private const val SUPABASE_URL = "https://wvkyalwjjepquhvxfdka.supabase.co"
+private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2a3lhbHdqamVwcXVodnhmZGthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMTg2MjIsImV4cCI6MjExMTc5NDYyMn0.vusmpBzScmapEMT2r1utu1qw1XaaQKcSkezYKjin4nc"
 
 private val Night = Color(0xFF10112F)
 private val Muted = Color(0xFFB9B9D2)
