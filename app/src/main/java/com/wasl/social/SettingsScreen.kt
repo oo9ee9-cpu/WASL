@@ -315,7 +315,6 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
 }
 
 @Composable
-@Composable
 private fun SectionTitle(title: String) {
     Text(title, color = SetBlue, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 16.dp, bottom = 8.dp))
 }
