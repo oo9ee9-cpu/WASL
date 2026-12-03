@@ -54,8 +54,10 @@ private val Purple = Color(0xFFAD4BEE)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(22, 20, 61)
-        window.navigationBarColor = android.graphics.Color.rgb(16, 17, 47)
+        window.statusBarColor = android.graphics.Color.rgb(32, 47, 61)
+        window.navigationBarColor = android.graphics.Color.rgb(16, 25, 35)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
         setContent { WaslApp() }
     }
 }
