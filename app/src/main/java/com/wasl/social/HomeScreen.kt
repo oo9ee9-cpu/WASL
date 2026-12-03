@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,9 +15,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, SEARCH, SAVED, CONVERSATION, OFFICIAL }
 
@@ -26,6 +34,13 @@ private val TgSearch = Color(0xFF2B3948)
 private val TgBlue = Color(0xFF35A9E8)
 private val TgText = Color(0xFFF4F6F8)
 private val TgMuted = Color(0xFF91A0AE)
+
+private data class InboxConversation(
+    val conversationId: String,
+    val user: WaslUser,
+    val preview: String,
+    val timestamp: String
+)
 
 @Composable
 fun WaslHomeScreen(onSignOut: () -> Unit) {
@@ -47,22 +62,26 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
                     onContacts = { page = HomePage.CONTACTS },
-                    onOfficial = { page = HomePage.OFFICIAL }
+                    onOfficial = { page = HomePage.OFFICIAL },
+                    onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }
                 )
             }
         }
-        TelegramNavigation(
-            selected = when (page) {
-                HomePage.CONTACTS -> 1
-                HomePage.SETTINGS -> 2
-                HomePage.CALLS -> 3
-                else -> 0
-            },
-            onChats = ::showChats,
-            onContacts = { page = HomePage.CONTACTS },
-            onSettings = { page = HomePage.SETTINGS },
-            onProfile = { page = HomePage.SETTINGS }
-        )
+        // The app's main tabs belong to the inbox/home screen, never inside a chat.
+        if (page != HomePage.CONVERSATION) {
+            TelegramNavigation(
+                selected = when (page) {
+                    HomePage.CONTACTS -> 1
+                    HomePage.SETTINGS -> 2
+                    HomePage.CALLS -> 3
+                    else -> 0
+                },
+                onChats = ::showChats,
+                onContacts = { page = HomePage.CONTACTS },
+                onSettings = { page = HomePage.SETTINGS },
+                onProfile = { page = HomePage.SETTINGS }
+            )
+        }
     }
 }
 
@@ -71,9 +90,52 @@ private fun TelegramConversationList(
     onSearch: () -> Unit,
     onSaved: () -> Unit,
     onContacts: () -> Unit,
-    onOfficial: () -> Unit
+    onOfficial: () -> Unit,
+    onOpenUser: (WaslUser) -> Unit
 ) {
+    val context = LocalContext.current
+    var conversations by remember { mutableStateOf(emptyList<InboxConversation>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    apiPostWithSessionRefresh(
+                        context,
+                        "/rest/v1/rpc/get_my_direct_conversations",
+                        JSONObject()
+                    )
+                }
+                val array = JSONArray(raw)
+                conversations = (0 until array.length()).mapNotNull { index ->
+                    array.optJSONObject(index)?.let { row ->
+                        val id = row.optString("other_user_id")
+                        if (id.isBlank()) null else InboxConversation(
+                            row.optString("conversation_id"),
+                            WaslUser(
+                                id,
+                                row.optString("username"),
+                                row.optString("full_name"),
+                                row.optString("avatar_url").takeIf { it.isNotBlank() }
+                            ),
+                            row.optString("last_message"),
+                            row.optString("last_message_at")
+                        )
+                    }
+                }
+                error = null
+            } catch (e: Exception) {
+                error = e.message ?: "تعذر تحديث قائمة المحادثات."
+            } finally {
+                loading = false
+            }
+            delay(3000)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(TgBackground)) {
         Row(
             Modifier.fillMaxWidth().height(58.dp).background(TgHeader)
@@ -109,11 +171,27 @@ private fun TelegramConversationList(
                 .clickable(onClick = onSearch).padding(horizontal = 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("البحث في المحادثات", color = TgMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("البحث عن اسم مستخدم أو محادثة", color = TgMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+            // Real user conversations are listed first, above Saved Messages and WASL Official.
+            items(conversations, key = { it.conversationId }) { conversation ->
+                TelegramConversationRow(
+                    title = conversation.user.fullName.ifBlank { conversation.user.username },
+                    subtitle = conversation.preview.ifBlank { "@${conversation.user.username}" },
+                    time = formatInboxTime(conversation.timestamp),
+                    onClick = { onOpenUser(conversation.user) }
+                )
+                HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
+            }
+            if (loading && conversations.isEmpty()) {
+                item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = TgBlue) } }
+            }
+            if (error != null && conversations.isEmpty()) {
+                item { Text(error!!, color = Color(0xFFFFA0A0), modifier = Modifier.padding(16.dp), fontSize = 12.sp) }
+            }
             item {
                 TelegramConversationRow(
                     title = "الرسائل المحفوظة",
@@ -133,10 +211,11 @@ private fun TelegramConversationList(
                     onClick = onOfficial
                 )
             }
-            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
-            item {
-                Box(Modifier.fillMaxWidth().padding(top = 26.dp), contentAlignment = Alignment.Center) {
-                    Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = TgMuted, fontSize = 13.sp)
+            if (conversations.isEmpty() && !loading) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(top = 25.dp), contentAlignment = Alignment.Center) {
+                        Text("ابحث عن أي شخص باستخدام اسم المستخدم لبدء محادثة.", color = TgMuted, fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -153,17 +232,17 @@ private fun TelegramConversationRow(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
             if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(28.dp))
-            else Text("W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            else Text(title.firstOrNull()?.uppercase() ?: "W", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = TgText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = TgText, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (verified) {
                     Spacer(Modifier.width(5.dp))
                     Icon(Icons.Default.Verified, null, tint = TgBlue, modifier = Modifier.size(17.dp))
@@ -175,6 +254,14 @@ private fun TelegramConversationRow(
             Text(subtitle, color = TgMuted, fontSize = 12.sp, maxLines = 2)
         }
     }
+}
+
+private fun formatInboxTime(value: String): String {
+    return try {
+        val instant = java.time.Instant.parse(value)
+        java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+            .withZone(java.time.ZoneId.systemDefault()).format(instant)
+    } catch (_: Exception) { "" }
 }
 
 @Composable
