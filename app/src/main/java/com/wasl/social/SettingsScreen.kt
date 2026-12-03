@@ -213,7 +213,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 Text("هذه المجلدات محفوظة محلياً حالياً؛ تصنيف المحادثات داخلها يتطلب ربط واجهة قائمة المحادثات.", color = SetMuted, fontSize = 12.sp)
             }
             SettingsPage.DEVICES -> {
-                SettingRow(Icons.Default.PhoneAndroid, "هذا الجهاز", Build.MODEL ?: "Android", "الجلسة الحالية") {}
+                SettingRow(Icons.Default.PhoneAndroid, "هذا الجهاز", "الجلسة الحالية: ${Build.MODEL ?: "Android"}") {}
                 Text("يمكنك إنهاء الجلسة الحالية أو تسجيل الخروج من جميع الجلسات المرتبطة بالحساب عبر Supabase.", color = SetMuted, fontSize = 13.sp)
                 Button(onClick = {
                     scope.launch {
