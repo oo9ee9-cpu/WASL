@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, SEARCH, SAVED, CONVERSATION, OFFICIAL }
+private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -43,6 +43,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
                 HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
@@ -55,13 +56,13 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             selected = when (page) {
                 HomePage.CONTACTS -> 1
                 HomePage.SETTINGS -> 2
-                HomePage.CALLS -> 3
+                HomePage.PROFILE -> 3
                 else -> 0
             },
             onChats = ::showChats,
             onContacts = { page = HomePage.CONTACTS },
             onSettings = { page = HomePage.SETTINGS },
-            onProfile = { page = HomePage.SETTINGS }
+            onProfile = { page = HomePage.PROFILE }
         )
     }
 }
@@ -214,5 +215,82 @@ private fun RowScope.TelegramNavigationItem(
         Icon(icon, contentDescription = label, tint = if (selected) TgBlue else Color(0xFFAFBBC7), modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(2.dp))
         Text(label, color = if (selected) TgBlue else Color(0xFFD3DCE4), fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+
+@Composable
+private fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("wasl_session", 0) }
+    var email by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        scope.launch {
+            loading = true
+            try {
+                val raw = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    apiRequest(context, "/auth/v1/user")
+                }
+                val user = org.json.JSONObject(raw)
+                val metadata = user.optJSONObject("user_metadata") ?: org.json.JSONObject()
+                email = user.optString("email")
+                fullName = metadata.optString("full_name").ifBlank { metadata.optString("name") }
+                username = metadata.optString("username")
+                error = null
+            } catch (e: Exception) {
+                error = e.message ?: "تعذر تحميل بيانات الحساب."
+            } finally { loading = false }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(TgBackground).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White)
+            }
+            Text("الملف الشخصي", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(34.dp))
+        Box(Modifier.size(104.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(76.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(fullName.ifBlank { "مستخدم WASL" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (username.isNotBlank()) {
+            Spacer(Modifier.height(5.dp))
+            Text("@$username", color = TgBlue, fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(26.dp))
+        if (loading) CircularProgressIndicator(color = TgBlue)
+        error?.let { Text(it, color = Color(0xFFFF9AA7), fontSize = 13.sp) }
+        ProfileInfoRow("البريد الإلكتروني", email.ifBlank { "غير متوفر" })
+        if (username.isNotBlank()) ProfileInfoRow("اسم المستخدم", "@$username")
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(
+            onClick = onSignOut,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("تسجيل الخروج", color = Color(0xFFFF9AA7), fontSize = 15.sp) }
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(label: String, value: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp)
+            .background(TgHeader, RoundedCornerShape(14.dp)).padding(16.dp)
+    ) {
+        Text(label, color = TgMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(5.dp))
+        Text(value, color = TgText, fontSize = 15.sp)
     }
 }
