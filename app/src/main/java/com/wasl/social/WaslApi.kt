@@ -169,6 +169,43 @@ internal fun apiRequest(context: Context, path: String, method: String = "GET", 
     } finally { conn.disconnect() }
 }
 
+
+/** Authenticated request with refresh-and-retry for profile, settings and storage operations. */
+internal fun apiRequestWithSessionRefresh(context: Context, path: String, method: String = "GET", body: JSONObject? = null): String {
+    val prefs = context.getSharedPreferences("wasl_session", 0)
+    var accessToken = prefs.getString("access_token", null)?.takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("انتهت جلسة الدخول. سجّل الدخول مجدداً.")
+    repeat(2) { attempt ->
+        val conn = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 25000
+            setRequestProperty("apikey", WASL_ANON)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Prefer", "return=minimal")
+            if (body != null) {
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+        }
+        val (status, raw) = try {
+            if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            readResponse(conn)
+        } finally { conn.disconnect() }
+        if (status in 200..299) return raw
+        if (status == 401 && attempt == 0) accessToken = refreshWaslSession(context)
+        else {
+            val detail = runCatching { JSONObject(raw) }.getOrNull()
+            throw IllegalStateException(detail?.optString("message")?.takeIf { it.isNotBlank() }
+                ?: detail?.optString("hint")?.takeIf { it.isNotBlank() }
+                ?: detail?.optString("error")?.takeIf { it.isNotBlank() }
+                ?: "تعذر تنفيذ الطلب ($status).")
+        }
+    }
+    throw IllegalStateException("تعذر تنفيذ الطلب بعد تحديث الجلسة.")
+}
+
 data class WaslUser(val id: String, val username: String, val fullName: String, val avatarUrl: String?)
 
 internal fun parseUsers(json: String): List<WaslUser> {
