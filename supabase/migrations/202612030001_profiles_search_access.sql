@@ -1,5 +1,7 @@
 -- Allow signed-in WASL members to discover public profiles by username.
 -- Profile fields exposed to clients are limited by the select list in the app.
+alter table public.profiles add column if not exists avatar_url text;
+
 grant usage on schema public to authenticated;
 grant select on table public.profiles to authenticated;
 
