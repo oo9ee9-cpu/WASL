@@ -9,6 +9,101 @@ import java.net.URL
 internal const val WASL_URL = "https://wvkyalwjjepquhvxfdka.supabase.co"
 internal const val WASL_ANON = "sb_publishable_VFpXWfhZlQgImmBCHZ581g_D-lNEwcp"
 
+private fun readResponse(connection: HttpURLConnection): Pair<Int, String> {
+    val code = connection.responseCode
+    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+    return code to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+}
+
+private fun refreshWaslSession(context: Context): String {
+    val prefs = context.getSharedPreferences("wasl_session", 0)
+    val refreshToken = prefs.getString("refresh_token", null)
+        ?.takeIf { it.isNotBlank() }
+        ?: run {
+            prefs.edit().clear().apply()
+            throw IllegalStateException("انتهت جلسة الدخول. سجّل الدخول مجدداً.")
+        }
+
+    val connection = (URL("$WASL_URL/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 12000
+        readTimeout = 16000
+        setRequestProperty("apikey", WASL_ANON)
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+        doOutput = true
+    }
+
+    try {
+        connection.outputStream.use {
+            it.write(JSONObject().put("refresh_token", refreshToken).toString().toByteArray(Charsets.UTF_8))
+        }
+        val (code, raw) = readResponse(connection)
+        val result = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+        if (code !in 200..299 || result.optString("access_token").isBlank()) {
+            prefs.edit().clear().apply()
+            val reason = result.optString("msg")
+                .ifBlank { result.optString("message") }
+                .ifBlank { result.optString("error_description") }
+                .ifBlank { "انتهت جلسة الدخول. سجّل الدخول مجدداً." }
+            throw IllegalStateException(reason)
+        }
+
+        val editor = prefs.edit()
+            .putString("access_token", result.getString("access_token"))
+        result.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
+            editor.putString("refresh_token", it)
+        }
+        result.optJSONObject("user")?.optString("id")?.takeIf { it.isNotBlank() }?.let {
+            editor.putString("user_id", it)
+        }
+        editor.apply()
+        return result.getString("access_token")
+    } finally {
+        connection.disconnect()
+    }
+}
+
+/**
+ * Authenticated GET with one automatic Supabase refresh-and-retry when the
+ * stored access token has expired or has been revoked.
+ */
+internal fun apiGetWithSessionRefresh(context: Context, path: String): String {
+    val prefs = context.getSharedPreferences("wasl_session", 0)
+    var accessToken = prefs.getString("access_token", null)
+        ?.takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("سجّل الدخول أولاً.")
+
+    repeat(2) { attempt ->
+        val connection = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 16000
+            setRequestProperty("apikey", WASL_ANON)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+        }
+        val (code, raw) = try {
+            readResponse(connection)
+        } finally {
+            connection.disconnect()
+        }
+
+        if (code in 200..299) return raw
+        if (code == 401 && attempt == 0) {
+            accessToken = refreshWaslSession(context)
+        } else {
+            val detail = runCatching { JSONObject(raw) }.getOrNull()
+            val message = detail?.optString("message").orEmpty()
+                .ifBlank { detail?.optString("msg").orEmpty() }
+                .ifBlank { detail?.optString("hint").orEmpty() }
+                .ifBlank { "تعذر البحث في قاعدة البيانات ($code)." }
+            throw IllegalStateException(message)
+        }
+    }
+    throw IllegalStateException("تعذر إكمال البحث. حاول مرة أخرى.")
+}
+
 internal fun apiRequest(context: Context, path: String, method: String = "GET", body: JSONObject? = null): String {
     val prefs = context.getSharedPreferences("wasl_session", 0)
     val access = prefs.getString("access_token", null) ?: throw IllegalStateException("سجل الدخول أولاً.")
@@ -26,15 +121,13 @@ internal fun apiRequest(context: Context, path: String, method: String = "GET", 
     }
     try {
         if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        val code = conn.responseCode
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val (code, raw) = readResponse(conn)
         if (code !in 200..299) {
-            val obj = runCatching { JSONObject(text) }.getOrNull()
+            val obj = runCatching { JSONObject(raw) }.getOrNull()
             throw IllegalStateException(obj?.optString("error")?.takeIf { it.isNotBlank() }
                 ?: obj?.optString("message")?.takeIf { it.isNotBlank() } ?: "تعذر الاتصال بالخادم ($code).")
         }
-        return text
+        return raw
     } finally { conn.disconnect() }
 }
 
