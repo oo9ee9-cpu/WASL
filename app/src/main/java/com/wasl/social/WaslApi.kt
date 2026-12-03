@@ -177,3 +177,37 @@ internal fun parseUsers(json: String): List<WaslUser> {
         arr.optJSONObject(i)?.let { WaslUser(it.optString("id"), it.optString("username"), it.optString("full_name"), it.optString("avatar_url").takeIf(String::isNotBlank)) }
     }
 }
+
+
+internal fun uploadWaslAvatar(context: Context, uri: android.net.Uri, userId: String, mimeType: String): String {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw IllegalStateException("تعذر قراءة الصورة المختارة.")
+    if (bytes.size > 5 * 1024 * 1024) throw IllegalArgumentException("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.")
+    if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) {
+        throw IllegalArgumentException("اختر صورة JPG أو PNG أو WebP.")
+    }
+    val extension = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+    val path = "/storage/v1/object/wasl-avatars/$userId/avatar.$extension"
+    val access = context.getSharedPreferences("wasl_session", 0).getString("access_token", null)
+        ?: throw IllegalStateException("سجّل الدخول أولاً.")
+    val connection = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 25000
+        setRequestProperty("apikey", WASL_ANON)
+        setRequestProperty("Authorization", "Bearer $access")
+        setRequestProperty("Content-Type", mimeType)
+        setRequestProperty("x-upsert", "true")
+        doOutput = true
+    }
+    try {
+        connection.outputStream.use { it.write(bytes) }
+        val (code, raw) = readResponse(connection)
+        if (code !in 200..299) {
+            val obj = runCatching { JSONObject(raw) }.getOrNull()
+            throw IllegalStateException(obj?.optString("message")?.takeIf { it.isNotBlank() }
+                ?: obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "تعذر رفع الصورة ($code).")
+        }
+    } finally { connection.disconnect() }
+    return "$WASL_URL/storage/v1/object/public/wasl-avatars/$userId/avatar.$extension"
+}
