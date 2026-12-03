@@ -20,29 +20,30 @@ import androidx.compose.ui.unit.sp
 
 private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, SEARCH, SAVED, CONVERSATION, OFFICIAL }
 
-private val WaslBg = Color(0xFF1D2935)
-private val WaslHeader = Color(0xFF202F3D)
-private val WaslRow = Color(0xFF1D2935)
-private val WaslBlue = Color(0xFF35A9E8)
-private val WaslMuted = Color(0xFF91A1B1)
-private val WaslText = Color(0xFFF1F4F7)
+private val TgBackground = Color(0xFF1E2A36)
+private val TgHeader = Color(0xFF202F3D)
+private val TgSearch = Color(0xFF2B3948)
+private val TgBlue = Color(0xFF35A9E8)
+private val TgText = Color(0xFFF4F6F8)
+private val TgMuted = Color(0xFF91A0AE)
 
 @Composable
 fun WaslHomeScreen(onSignOut: () -> Unit) {
     var page by remember { mutableStateOf(HomePage.CHATS) }
     var selectedUser by remember { mutableStateOf<WaslUser?>(null) }
-    fun backToChats() { page = HomePage.CHATS }
-    Column(Modifier.fillMaxSize().background(WaslBg)) {
+    fun showChats() { page = HomePage.CHATS }
+    Column(Modifier.fillMaxSize().background(TgBackground)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                HomePage.SEARCH -> UserSearchScreen(onBack = ::backToChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
-                HomePage.SAVED -> SavedMessagesScreen(onBack = ::backToChats)
-                HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = { page = HomePage.SEARCH }) } ?: UserSearchScreen(onBack = ::backToChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
-                HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::backToChats)
-                HomePage.CONTACTS -> ContactsScreen(onBack = ::backToChats, onSearch = { page = HomePage.SEARCH })
-                HomePage.CALLS -> CallsScreen(onBack = ::backToChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::backToChats, onSignOut = onSignOut)
-                HomePage.CHATS -> TelegramStyleChats(
+                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
+                HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
+                HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
+                HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
+                HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
+                HomePage.CALLS -> CallsScreen(onBack = ::showChats)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
                     onContacts = { page = HomePage.CONTACTS },
@@ -50,110 +51,115 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 )
             }
         }
-        TelegramBottomBar(
+        TelegramNavigation(
             selected = when (page) {
                 HomePage.CONTACTS -> 1
-                HomePage.CALLS -> 2
-                HomePage.SETTINGS -> 3
+                HomePage.SETTINGS -> 2
+                HomePage.CALLS -> 3
                 else -> 0
             },
-            onChats = ::backToChats,
+            onChats = ::showChats,
             onContacts = { page = HomePage.CONTACTS },
-            onCalls = { page = HomePage.CALLS },
-            onSettings = { page = HomePage.SETTINGS }
+            onSettings = { page = HomePage.SETTINGS },
+            onProfile = { page = HomePage.SETTINGS }
         )
     }
 }
 
 @Composable
-private fun TelegramStyleChats(onSearch: () -> Unit, onSaved: () -> Unit, onContacts: () -> Unit, onOfficial: () -> Unit) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(WaslBg)) {
-        // Telegram-like compact conversation header
+private fun TelegramConversationList(
+    onSearch: () -> Unit,
+    onSaved: () -> Unit,
+    onContacts: () -> Unit,
+    onOfficial: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(TgBackground)) {
+        // Telegram-inspired compact toolbar
         Row(
-            Modifier.fillMaxWidth().background(WaslHeader).padding(start = 17.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().background(TgHeader).padding(start = 16.dp, end = 7.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(WaslBlue), contentAlignment = Alignment.Center) {
-                Text("W", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+            Box(Modifier.size(46.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
+                Text("W", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("يتم الاتصال...", color = WaslText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("WASL", color = WaslMuted, fontSize = 12.sp)
+                Text("يتم الاتصال...", color = TgText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("WASL", color = TgMuted, fontSize = 11.sp)
             }
             IconButton(onClick = onSearch) {
-                Icon(Icons.Default.Search, "بحث", tint = Color.White, modifier = Modifier.size(25.dp))
+                Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(26.dp))
             }
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, "المزيد", tint = Color.White, modifier = Modifier.size(26.dp))
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(Icons.Default.Lock, contentDescription = "الخصوصية", tint = Color.White, modifier = Modifier.size(24.dp))
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuOpen = false; onSearch() })
-                DropdownMenuItem(text = { Text("الرسائل المحفوظة") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { menuOpen = false; onSaved() })
-                DropdownMenuItem(text = { Text("الأشخاص") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menuOpen = false; onContacts() })
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "المزيد", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuExpanded = false; onSearch() })
+                    DropdownMenuItem(text = { Text("الرسائل المحفوظة") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { menuExpanded = false; onSaved() })
+                    DropdownMenuItem(text = { Text("جهات الاتصال") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menuExpanded = false; onContacts() })
+                }
             }
         }
 
-        // Search field styled like Telegram
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
-                .clip(RoundedCornerShape(28.dp)).background(Color(0xFF2B3947))
-                .clickable(onClick = onSearch).padding(horizontal = 17.dp, vertical = 13.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)
+                .clip(RoundedCornerShape(28.dp)).background(TgSearch)
+                .clickable(onClick = onSearch).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Search, null, tint = WaslMuted, modifier = Modifier.size(23.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("البحث في المحادثات", color = WaslMuted, fontSize = 15.sp)
+            Text("البحث في المحادثات", color = TgMuted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(23.dp))
         }
 
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 12.dp),
+            contentPadding = PaddingValues(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             item {
-                // Archived chats entry (visual navigation affordance)
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onContacts).padding(horizontal = 17.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable(onClick = onContacts).padding(horizontal = 17.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF405568)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF40576B)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Archive, null, tint = Color.White, modifier = Modifier.size(27.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("المحادثات المؤرشفة", color = WaslText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("المحادثات التي تنقلها إلى الأرشيف", color = WaslMuted, fontSize = 13.sp, maxLines = 1)
+                        Text("المحادثات المؤرشفة", color = TgText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("المحادثات المؤرشفة", color = TgMuted, fontSize = 13.sp)
                     }
                 }
             }
             item { HorizontalDivider(color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
-                TelegramChatRow(
+                TelegramConversationRow(
                     title = "الرسائل المحفوظة",
-                    preview = "مساحتك الشخصية لحفظ الرسائل والصور والملفات",
+                    subtitle = "مساحتك الخاصة لحفظ الرسائل والصور والملفات",
                     time = "",
-                    avatarText = "",
                     saved = true,
                     onClick = onSaved
                 )
             }
-            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
-                TelegramChatRow(
+                TelegramConversationRow(
                     title = "WASL Official",
-                    preview = "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.",
+                    subtitle = "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.",
                     time = "الآن",
-                    avatarText = "W",
                     verified = true,
                     onClick = onOfficial
                 )
             }
-            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
+            item { HorizontalDivider(Modifier.padding(start = 88.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
-                Box(Modifier.fillMaxWidth().padding(top = 38.dp), contentAlignment = Alignment.Center) {
-                    Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = WaslMuted, fontSize = 13.sp)
+                Box(Modifier.fillMaxWidth().padding(top = 30.dp), contentAlignment = Alignment.Center) {
+                    Text("ستظهر محادثاتك هنا عندما تبدأ التواصل مع الأشخاص.", color = TgMuted, fontSize = 13.sp)
                 }
             }
         }
@@ -161,64 +167,75 @@ private fun TelegramStyleChats(onSearch: () -> Unit, onSaved: () -> Unit, onCont
 }
 
 @Composable
-private fun TelegramChatRow(
+private fun TelegramConversationRow(
     title: String,
-    preview: String,
+    subtitle: String,
     time: String,
-    avatarText: String,
     saved: Boolean = false,
     verified: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(58.dp).clip(CircleShape).background(WaslBlue), contentAlignment = Alignment.Center) {
-            if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(29.dp))
-            else Text(avatarText, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Box(Modifier.size(62.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
+            if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(31.dp))
+            else Text("W", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = WaslText, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(title, color = TgText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (verified) {
-                    Icon(Icons.Default.Verified, null, tint = WaslBlue, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Default.Verified, null, tint = TgBlue, modifier = Modifier.size(17.dp))
                 }
-                if (time.isNotBlank()) Text(time, color = WaslMuted, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                if (time.isNotBlank()) Text(time, color = TgMuted, fontSize = 11.sp)
             }
             Spacer(Modifier.height(4.dp))
-            Text(preview, color = WaslMuted, fontSize = 13.sp, maxLines = 1)
+            Text(subtitle, color = TgMuted, fontSize = 13.sp, maxLines = 2)
         }
     }
 }
 
 @Composable
-private fun TelegramBottomBar(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onCalls: () -> Unit, onSettings: () -> Unit) {
+private fun TelegramNavigation(
+    selected: Int,
+    onChats: () -> Unit,
+    onContacts: () -> Unit,
+    onSettings: () -> Unit,
+    onProfile: () -> Unit
+) {
     Row(
-        Modifier.fillMaxWidth().background(WaslBg).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(34.dp)).background(Color(0xFF223242)).padding(horizontal = 4.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(32.dp)).background(Color(0xFF223242)).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TelegramNavItem(Icons.Default.ChatBubble, "المحادثات", selected == 0, onChats)
-        TelegramNavItem(Icons.Default.Person, "جهات الاتصال", selected == 1, onContacts)
-        TelegramNavItem(Icons.Default.Settings, "الإعدادات", selected == 3, onSettings)
-        TelegramNavItem(Icons.Default.Call, "المكالمات", selected == 2, onCalls)
+        TelegramNavigationItem(Icons.Default.ChatBubble, "المحادثات", selected == 0, onChats)
+        TelegramNavigationItem(Icons.Default.Person, "جهات الاتصال", selected == 1, onContacts)
+        TelegramNavigationItem(Icons.Default.Settings, "الإعدادات", selected == 2, onSettings)
+        TelegramNavigationItem(Icons.Default.AccountCircle, "الملف الشخصي", selected == 3, onProfile)
     }
 }
 
 @Composable
-private fun TelegramNavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.TelegramNavigationItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
     Column(
-        Modifier.fillMaxWidth(0.25f).clip(RoundedCornerShape(25.dp))
+        Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
             .background(if (selected) Color(0xFF29445B) else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, tint = if (selected) WaslBlue else Color(0xFFAFBBC7), modifier = Modifier.size(25.dp))
+        Icon(icon, contentDescription = label, tint = if (selected) TgBlue else Color(0xFFAFBBC7), modifier = Modifier.size(25.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, color = if (selected) WaslBlue else Color(0xFFD3DCE4), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        Text(label, color = if (selected) TgBlue else Color(0xFFD3DCE4), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }
