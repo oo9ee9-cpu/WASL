@@ -104,6 +104,44 @@ internal fun apiGetWithSessionRefresh(context: Context, path: String): String {
     throw IllegalStateException("تعذر إكمال البحث. حاول مرة أخرى.")
 }
 
+/** Authenticated POST to an Edge Function with automatic session refresh. */
+internal fun apiPostWithSessionRefresh(context: Context, path: String, body: JSONObject): String {
+    val prefs = context.getSharedPreferences("wasl_session", 0)
+    var accessToken = prefs.getString("access_token", null)
+        ?.takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("سجّل الدخول أولاً.")
+
+    repeat(2) { attempt ->
+        val connection = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 16000
+            setRequestProperty("apikey", WASL_ANON)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+            doOutput = true
+        }
+        val (code, raw) = try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            readResponse(connection)
+        } finally { connection.disconnect() }
+
+        if (code in 200..299) return raw
+        if (code == 401 && attempt == 0) {
+            accessToken = refreshWaslSession(context)
+        } else {
+            val detail = runCatching { JSONObject(raw) }.getOrNull()
+            val message = detail?.optString("error").orEmpty()
+                .ifBlank { detail?.optString("message").orEmpty() }
+                .ifBlank { detail?.optString("msg").orEmpty() }
+                .ifBlank { "تعذر البحث في قاعدة البيانات ($code)." }
+            throw IllegalStateException(message)
+        }
+    }
+    throw IllegalStateException("تعذر إكمال البحث. حاول مرة أخرى.")
+}
+
 internal fun apiRequest(context: Context, path: String, method: String = "GET", body: JSONObject? = null): String {
     val prefs = context.getSharedPreferences("wasl_session", 0)
     val access = prefs.getString("access_token", null) ?: throw IllegalStateException("سجل الدخول أولاً.")
