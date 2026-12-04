@@ -30,7 +30,7 @@ import java.net.URLEncoder
 private data class WaslSearchEntity(val entity: WaslCreatedEntity, val subtitle: String)
 
 @Composable
-fun UserSearchScreen(
+internal fun UserSearchScreen(
     onBack: () -> Unit,
     onOpenUser: (WaslUser) -> Unit,
     onOpenEntity: (WaslCreatedEntity) -> Unit = {}
