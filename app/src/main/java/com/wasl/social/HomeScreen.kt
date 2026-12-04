@@ -58,7 +58,8 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onContacts = { page = HomePage.CONTACTS },
                     onOfficial = { page = HomePage.OFFICIAL },
                     onCreateChannel = { page = HomePage.CREATE_CHANNEL },
-                    onCreateGroup = { page = HomePage.CREATE_GROUP }
+                    onCreateGroup = { page = HomePage.CREATE_GROUP },
+                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 )
             }
         }
@@ -87,7 +88,8 @@ private fun TelegramConversationList(
     onContacts: () -> Unit,
     onOfficial: () -> Unit,
     onCreateChannel: () -> Unit,
-    onCreateGroup: () -> Unit
+    onCreateGroup: () -> Unit,
+    onOpenEntity: (WaslCreatedEntity) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
@@ -152,10 +154,10 @@ private fun TelegramConversationList(
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
             items(channelRows, key = { "channel-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { onOpenEntity(entity) })
             }
             items(groupRows, key = { "group-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { onOpenEntity(entity) })
             }
             item {
                 TelegramConversationRow("الرسائل المحفوظة", "مساحتك الخاصة لحفظ الرسائل والصور والملفات", "", saved = true, onClick = onSaved)
