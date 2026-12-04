@@ -87,6 +87,8 @@ fun DirectChatScreen(
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showProfileScreen by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     suspend fun refreshMessages() {
@@ -148,6 +150,9 @@ fun DirectChatScreen(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        if (showProfileScreen) {
+            ChatProfileScreen(user = user, onBack = { showProfileScreen = false })
+        } else {
         Column(
             Modifier.fillMaxSize().background(BgColor)
                 .statusBarsPadding().navigationBarsPadding().imePadding()
@@ -158,7 +163,8 @@ fun DirectChatScreen(
                 onBack = onBack,
                 onCall = {},
                 onVideoCall = {},
-                onMore = {}
+                onMore = { showMoreMenu = true },
+                onOpenProfile = { showProfileScreen = true }
             )
 
             when {
@@ -221,6 +227,16 @@ fun DirectChatScreen(
                 sending = sending
             )
         }
+        }
+        if (showMoreMenu) {
+            ChatMoreOptionsSheet(
+                onDismiss = { showMoreMenu = false },
+                onOpenProfile = {
+                    showMoreMenu = false
+                    showProfileScreen = true
+                }
+            )
+        }
     }
 }
 
@@ -232,7 +248,8 @@ private fun ChatTopBar(
     onBack: () -> Unit,
     onCall: () -> Unit,
     onVideoCall: () -> Unit,
-    onMore: () -> Unit
+    onMore: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().background(TopBarColor)
@@ -242,7 +259,7 @@ private fun ChatTopBar(
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = SubText)
         }
-        Box(Modifier.size(48.dp)) {
+        Box(Modifier.size(48.dp).clickable(onClick = onOpenProfile)) {
             Box(
                 Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF3A5A7C)),
                 contentAlignment = Alignment.Center
@@ -261,7 +278,7 @@ private fun ChatTopBar(
             )
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(onClick = onOpenProfile)) {
             Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text("@$username", color = Accent, fontSize = 13.sp)
         }
