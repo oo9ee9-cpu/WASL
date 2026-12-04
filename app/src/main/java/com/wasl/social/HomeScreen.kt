@@ -21,7 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL }
+private enum class HomePage { CHATS, CONTACTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -34,6 +34,7 @@ private val TgMuted = Color(0xFF91A0AE)
 fun WaslHomeScreen(onSignOut: () -> Unit) {
     var page by remember { mutableStateOf(HomePage.CHATS) }
     var selectedUser by remember { mutableStateOf<WaslUser?>(null) }
+    var createdEntity by remember { mutableStateOf<WaslCreatedEntity?>(null) }
     fun showChats() { page = HomePage.CHATS }
     Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -43,6 +44,9 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
+                HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                HomePage.ENTITY_DETAIL -> createdEntity?.let { CreatedEntityScreen(it, onBack = ::showChats) } ?: showChats()
                 HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
                 HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
@@ -51,7 +55,9 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onSearch = { page = HomePage.SEARCH },
                     onSaved = { page = HomePage.SAVED },
                     onContacts = { page = HomePage.CONTACTS },
-                    onOfficial = { page = HomePage.OFFICIAL }
+                    onOfficial = { page = HomePage.OFFICIAL },
+                    onCreateChannel = { page = HomePage.CREATE_CHANNEL },
+                    onCreateGroup = { page = HomePage.CREATE_GROUP }
                 )
             }
         }
@@ -78,7 +84,9 @@ private fun TelegramConversationList(
     onSearch: () -> Unit,
     onSaved: () -> Unit,
     onContacts: () -> Unit,
-    onOfficial: () -> Unit
+    onOfficial: () -> Unit,
+    onCreateChannel: () -> Unit,
+    onCreateGroup: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
@@ -106,6 +114,8 @@ private fun TelegramConversationList(
                     DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuExpanded = false; onSearch() })
                     DropdownMenuItem(text = { Text("الرسائل المحفوظة") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { menuExpanded = false; onSaved() })
                     DropdownMenuItem(text = { Text("جهات الاتصال") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menuExpanded = false; onContacts() })
+                    DropdownMenuItem(text = { Text("إنشاء قناة") }, leadingIcon = { Icon(Icons.Default.Campaign, null) }, onClick = { menuExpanded = false; onCreateChannel() })
+                    DropdownMenuItem(text = { Text("إنشاء مجموعة") }, leadingIcon = { Icon(Icons.Default.GroupAdd, null) }, onClick = { menuExpanded = false; onCreateGroup() })
                 }
             }
         }
