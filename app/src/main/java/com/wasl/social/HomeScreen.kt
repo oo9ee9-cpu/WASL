@@ -47,7 +47,15 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
-                HomePage.ENTITY_DETAIL -> createdEntity?.let { CreatedEntityScreen(it, onBack = ::showChats) } ?: showChats()
+                HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
+                    val currentUserId = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wasl_session", 0).getString("user_id", null)
+                    when {
+                        entity.ownerId.isNotBlank() && entity.ownerId == currentUserId && entity.kind == WaslEntityKind.CHANNEL -> ChannelOwnerScreen(entity, onBack = ::showChats)
+                        entity.ownerId.isNotBlank() && entity.ownerId == currentUserId && entity.kind == WaslEntityKind.GROUP -> GroupOwnerScreen(entity, onBack = ::showChats)
+                        entity.kind == WaslEntityKind.CHANNEL -> ChannelPublicScreen(entity, onBack = ::showChats)
+                        else -> GroupPublicScreen(entity, onBack = ::showChats)
+                    }
+                } ?: showChats()
                 HomePage.CONTACTS -> ContactsScreen(onBack = ::showChats, onSearch = { page = HomePage.SEARCH })
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
                 HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
@@ -136,18 +144,18 @@ private fun TelegramConversationList(
         var groupRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         LaunchedEffect(Unit) {
             try {
-                val channelJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_channels?select=id,title,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
-                val groupJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_communities?select=id,name,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
+                val channelJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_channels?select=id,owner_id,title,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
+                val groupJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_communities?select=id,owner_id,name,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
                 val channels = org.json.JSONArray(channelJson)
                 channelRows = (0 until channels.length()).mapNotNull { i ->
                     channels.optJSONObject(i)?.let { row ->
-                        WaslCreatedEntity(row.optString("id"), row.optString("title"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://channel/$it" }, WaslEntityKind.CHANNEL)
+                        WaslCreatedEntity(row.optString("id"), row.optString("title"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://channel/$it" }, WaslEntityKind.CHANNEL, row.optString("owner_id"))
                     }
                 }
                 val groups = org.json.JSONArray(groupJson)
                 groupRows = (0 until groups.length()).mapNotNull { i ->
                     groups.optJSONObject(i)?.let { row ->
-                        WaslCreatedEntity(row.optString("id"), row.optString("name"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://group/$it" }, WaslEntityKind.GROUP)
+                        WaslCreatedEntity(row.optString("id"), row.optString("name"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://group/$it" }, WaslEntityKind.GROUP, row.optString("owner_id"))
                     }
                 }
             } catch (_: Exception) { }
