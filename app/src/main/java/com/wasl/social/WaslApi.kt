@@ -120,6 +120,7 @@ internal fun apiPostWithSessionRefresh(context: Context, path: String, body: JSO
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("Prefer", "return=representation")
             doOutput = true
         }
         val (code, raw) = try {
