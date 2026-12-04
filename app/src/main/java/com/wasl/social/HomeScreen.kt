@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,7 +106,6 @@ private fun TelegramConversationList(
                 }
             }
         }
-
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp)
                 .height(46.dp).clip(RoundedCornerShape(25.dp)).background(TgSearch)
@@ -115,26 +115,13 @@ private fun TelegramConversationList(
             Text("البحث في المحادثات", color = TgMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
-
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
             item {
-                TelegramConversationRow(
-                    title = "الرسائل المحفوظة",
-                    subtitle = "مساحتك الخاصة لحفظ الرسائل والصور والملفات",
-                    time = "",
-                    saved = true,
-                    onClick = onSaved
-                )
+                TelegramConversationRow("الرسائل المحفوظة", "مساحتك الخاصة لحفظ الرسائل والصور والملفات", "", saved = true, onClick = onSaved)
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
-                TelegramConversationRow(
-                    title = "WASL Official",
-                    subtitle = "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.",
-                    time = "الآن",
-                    verified = true,
-                    onClick = onOfficial
-                )
+                TelegramConversationRow("WASL Official", "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.", "الآن", verified = true, onClick = onOfficial)
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
@@ -148,17 +135,10 @@ private fun TelegramConversationList(
 
 @Composable
 private fun TelegramConversationRow(
-    title: String,
-    subtitle: String,
-    time: String,
-    saved: Boolean = false,
-    verified: Boolean = false,
-    onClick: () -> Unit
+    title: String, subtitle: String, time: String,
+    saved: Boolean = false, verified: Boolean = false, onClick: () -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
             if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(28.dp))
             else Text("W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
@@ -181,13 +161,7 @@ private fun TelegramConversationRow(
 }
 
 @Composable
-private fun TelegramNavigation(
-    selected: Int,
-    onChats: () -> Unit,
-    onContacts: () -> Unit,
-    onSettings: () -> Unit,
-    onProfile: () -> Unit
-) {
+private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit, onProfile: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 4.dp).height(62.dp)
@@ -202,12 +176,7 @@ private fun TelegramNavigation(
 }
 
 @Composable
-private fun RowScope.TelegramNavigationItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun RowScope.TelegramNavigationItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(23.dp))
             .background(if (selected) Color(0xFF29445B) else Color.Transparent)
@@ -220,45 +189,31 @@ private fun RowScope.TelegramNavigationItem(
     }
 }
 
-
 @Composable
 private fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("wasl_session", 0) }
     var email by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        scope.launch {
-            loading = true
-            try {
-                val raw = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    apiRequest(context, "/auth/v1/user")
-                }
-                val user = org.json.JSONObject(raw)
-                val metadata = user.optJSONObject("user_metadata") ?: org.json.JSONObject()
-                email = user.optString("email")
-                fullName = metadata.optString("full_name").ifBlank { metadata.optString("name") }
-                username = metadata.optString("username")
-                error = null
-            } catch (e: Exception) {
-                error = e.message ?: "تعذر تحميل بيانات الحساب."
-            } finally { loading = false }
-        }
+    LaunchedEffect(Unit) {
+        try {
+            val raw = withContext(Dispatchers.IO) { apiRequest(context, "/auth/v1/user") }
+            val user = org.json.JSONObject(raw)
+            val metadata = user.optJSONObject("user_metadata") ?: org.json.JSONObject()
+            email = user.optString("email")
+            fullName = metadata.optString("full_name").ifBlank { metadata.optString("name") }
+            username = metadata.optString("username")
+        } catch (e: Exception) {
+            error = e.message ?: "تعذر تحميل بيانات الحساب."
+        } finally { loading = false }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(TgBackground).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(Modifier.fillMaxSize().background(TgBackground).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White)
-            }
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White) }
             Text("الملف الشخصي", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(34.dp))
@@ -277,20 +232,15 @@ private fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         ProfileInfoRow("البريد الإلكتروني", email.ifBlank { "غير متوفر" })
         if (username.isNotBlank()) ProfileInfoRow("اسم المستخدم", "@$username")
         Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = onSignOut,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) { Text("تسجيل الخروج", color = Color(0xFFFF9AA7), fontSize = 15.sp) }
+        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp)) {
+            Text("تسجيل الخروج", color = Color(0xFFFF9AA7), fontSize = 15.sp)
+        }
     }
 }
 
 @Composable
 private fun ProfileInfoRow(label: String, value: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp)
-            .background(TgHeader, RoundedCornerShape(14.dp)).padding(16.dp)
-    ) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp).background(TgHeader, RoundedCornerShape(14.dp)).padding(16.dp)) {
         Text(label, color = TgMuted, fontSize = 12.sp)
         Spacer(Modifier.height(5.dp))
         Text(value, color = TgText, fontSize = 15.sp)
