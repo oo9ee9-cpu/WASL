@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun CreatedEntityScreen(entity: WaslCreatedEntity, onBack: () -> Unit) {
+internal fun CreatedEntityScreen(entity: WaslCreatedEntity, onBack: () -> Unit) {
     val bg = Color(0xFF0F1B2A)
     Column(Modifier.fillMaxSize().background(bg)) {
         Row(Modifier.fillMaxWidth().background(Color(0xFF16263A)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
