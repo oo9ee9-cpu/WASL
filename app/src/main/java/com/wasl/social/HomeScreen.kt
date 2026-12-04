@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -128,7 +129,34 @@ private fun TelegramConversationList(
             Text("البحث في المحادثات", color = TgMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var channelRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
+        var groupRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
+        LaunchedEffect(Unit) {
+            try {
+                val channelJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_channels?select=id,title,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
+                val groupJson = withContext(Dispatchers.IO) { apiGetWithSessionRefresh(context, "/rest/v1/wasl_communities?select=id,name,username,description,avatar_url,is_public,invite_code&order=created_at.desc") }
+                val channels = org.json.JSONArray(channelJson)
+                channelRows = (0 until channels.length()).mapNotNull { i ->
+                    channels.optJSONObject(i)?.let { row ->
+                        WaslCreatedEntity(row.optString("id"), row.optString("title"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://channel/$it" }, WaslEntityKind.CHANNEL)
+                    }
+                }
+                val groups = org.json.JSONArray(groupJson)
+                groupRows = (0 until groups.length()).mapNotNull { i ->
+                    groups.optJSONObject(i)?.let { row ->
+                        WaslCreatedEntity(row.optString("id"), row.optString("name"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, row.optBoolean("is_public", true), row.optString("invite_code").takeIf { it.isNotBlank() }?.let { "wasl://group/$it" }, WaslEntityKind.GROUP)
+                    }
+                }
+            } catch (_: Exception) { }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(channelRows, key = { "channel-" + it.id }) { entity ->
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { })
+            }
+            items(groupRows, key = { "group-" + it.id }) { entity ->
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { })
+            }
             item {
                 TelegramConversationRow("الرسائل المحفوظة", "مساحتك الخاصة لحفظ الرسائل والصور والملفات", "", saved = true, onClick = onSaved)
             }
