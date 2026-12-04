@@ -42,7 +42,8 @@ internal data class WaslCreatedEntity(
     val avatarUrl: String?,
     val isPublic: Boolean,
     val inviteLink: String?,
-    val kind: WaslEntityKind
+    val kind: WaslEntityKind,
+    val ownerId: String = ""
 )
 
 private val FormBg = Color(0xFF0F1B2A)
@@ -147,7 +148,7 @@ private fun createWaslEntity(context: Context, kind: WaslEntityKind, title: Stri
     val memberTable = if (kind == WaslEntityKind.CHANNEL) "wasl_channel_members" else "wasl_community_members"
     apiPostWithSessionRefresh(context, "/rest/v1/$memberTable", memberBody)
     val link = if (isPublic) null else "wasl://${if (kind == WaslEntityKind.CHANNEL) "channel" else "group"}/$inviteCode"
-    return WaslCreatedEntity(id, title, username, description, avatarUrl, isPublic, link, kind)
+    return WaslCreatedEntity(id, title, username, description, avatarUrl, isPublic, link, kind, ownerId)
 }
 
 private fun uploadWaslAvatar(context: Context, uri: Uri, ownerId: String, accessToken: String): String {
