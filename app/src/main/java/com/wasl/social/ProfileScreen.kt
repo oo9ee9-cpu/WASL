@@ -47,6 +47,12 @@ private val ProfileCard = Color(0xFF243647)
 private val ProfileBlue = Color(0xFF35A9E8)
 private val ProfileMuted = Color(0xFF91A0AE)
 
+private fun formatCount(n: Int): String = when {
+    n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000f)
+    n >= 1_000 -> String.format("%.1fK", n / 1_000f)
+    else -> n.toString()
+}
+
 private data class WaslProfileData(
     val id: String,
     val fullName: String,
