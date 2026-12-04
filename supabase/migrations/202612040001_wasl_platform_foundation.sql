@@ -343,7 +343,9 @@ using(author_id=auth.uid() or exists(select 1 from public.wasl_channels c where 
 with check(author_id=auth.uid() or exists(select 1 from public.wasl_channels c where c.id=channel_id and c.owner_id=auth.uid()));
 
 drop policy if exists wasl_channel_comments_read on public.wasl_channel_comments;
-create policy wasl_channel_comments_read on public.wasl_channel_comments for select to authenticated using(true);
+create policy wasl_channel_comments_read on public.wasl_channel_comments for select to authenticated
+using(exists(select 1 from public.wasl_channel_posts p join public.wasl_channels c on c.id=p.channel_id
+  where p.id=post_id and (c.is_public or c.owner_id=auth.uid() or wasl_private.is_channel_member(c.id))));
 drop policy if exists wasl_channel_comments_insert on public.wasl_channel_comments;
 create policy wasl_channel_comments_insert on public.wasl_channel_comments for insert to authenticated with check(user_id=auth.uid());
 drop policy if exists wasl_channel_comments_delete on public.wasl_channel_comments;
@@ -385,16 +387,28 @@ create policy wasl_topic_messages_insert on public.wasl_topic_messages for inser
 with check(sender_id=auth.uid() and exists(select 1 from public.wasl_topics t join public.wasl_community_members m on m.community_id=t.community_id where t.id=topic_id and m.user_id=auth.uid() and m.role not in ('banned','restricted')));
 
 drop policy if exists wasl_polls_read on public.wasl_polls;
-create policy wasl_polls_read on public.wasl_polls for select to authenticated using(true);
+create policy wasl_polls_read on public.wasl_polls for select to authenticated
+using(creator_id=auth.uid()
+  or (channel_post_id is not null and exists(select 1 from public.wasl_channel_posts p join public.wasl_channels c on c.id=p.channel_id
+      where p.id=channel_post_id and (c.is_public or c.owner_id=auth.uid() or wasl_private.is_channel_member(c.id))))
+  or (topic_id is not null and exists(select 1 from public.wasl_topics t join public.wasl_communities c on c.id=t.community_id
+      where t.id=topic_id and (c.is_public or c.owner_id=auth.uid() or wasl_private.is_community_member(c.id)))));
 drop policy if exists wasl_polls_insert on public.wasl_polls;
 create policy wasl_polls_insert on public.wasl_polls for insert to authenticated with check(creator_id=auth.uid());
 drop policy if exists wasl_poll_options_read on public.wasl_poll_options;
-create policy wasl_poll_options_read on public.wasl_poll_options for select to authenticated using(true);
+create policy wasl_poll_options_read on public.wasl_poll_options for select to authenticated
+using(exists(select 1 from public.wasl_polls p where p.id=poll_id
+  and (p.creator_id=auth.uid()
+    or (p.channel_post_id is not null and exists(select 1 from public.wasl_channel_posts cp join public.wasl_channels c on c.id=cp.channel_id
+      where cp.id=p.channel_post_id and (c.is_public or c.owner_id=auth.uid() or wasl_private.is_channel_member(c.id))))
+    or (p.topic_id is not null and exists(select 1 from public.wasl_topics t join public.wasl_communities c on c.id=t.community_id
+      where t.id=p.topic_id and (c.is_public or c.owner_id=auth.uid() or wasl_private.is_community_member(c.id)))))));
 drop policy if exists wasl_poll_options_insert on public.wasl_poll_options;
 create policy wasl_poll_options_insert on public.wasl_poll_options for insert to authenticated
 with check(exists(select 1 from public.wasl_polls p where p.id=poll_id and p.creator_id=auth.uid()));
 drop policy if exists wasl_poll_votes_read on public.wasl_poll_votes;
-create policy wasl_poll_votes_read on public.wasl_poll_votes for select to authenticated using(true);
+create policy wasl_poll_votes_read on public.wasl_poll_votes for select to authenticated
+using(user_id=auth.uid() or exists(select 1 from public.wasl_polls p where p.id=poll_id and p.creator_id=auth.uid()));
 drop policy if exists wasl_poll_votes_insert on public.wasl_poll_votes;
 create policy wasl_poll_votes_insert on public.wasl_poll_votes for insert to authenticated
 with check(user_id=auth.uid() and exists(select 1 from public.wasl_polls p where p.id=poll_id and (p.closes_at is null or p.closes_at>now())));
