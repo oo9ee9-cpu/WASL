@@ -1,0 +1,10 @@
+alter table public.wasl_channels add column if not exists invite_code text;
+create unique index if not exists wasl_channels_invite_code_uidx on public.wasl_channels(invite_code) where invite_code is not null;
+alter table public.wasl_communities add column if not exists username text, add column if not exists invite_code text;
+create unique index if not exists wasl_communities_username_uidx on public.wasl_communities(username) where username is not null;
+create unique index if not exists wasl_communities_invite_code_uidx on public.wasl_communities(invite_code) where invite_code is not null;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values ('wasl-entity-avatars','wasl-entity-avatars',true,5242880,array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
+drop policy if exists wasl_entity_avatars_public_read on storage.objects;
+create policy wasl_entity_avatars_public_read on storage.objects for select to public using (bucket_id='wasl-entity-avatars');
+drop policy if exists wasl_entity_avatars_authenticated_insert on storage.objects;
+create policy wasl_entity_avatars_authenticated_insert on storage.objects for insert to authenticated with check (bucket_id='wasl-entity-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
