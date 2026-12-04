@@ -55,18 +55,21 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 )
             }
         }
-        TelegramNavigation(
-            selected = when (page) {
-                HomePage.CONTACTS -> 1
-                HomePage.SETTINGS -> 2
-                HomePage.PROFILE -> 3
-                else -> 0
-            },
-            onChats = ::showChats,
-            onContacts = { page = HomePage.CONTACTS },
-            onSettings = { page = HomePage.SETTINGS },
-            onProfile = { page = HomePage.PROFILE }
-        )
+        // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
+        if (page != HomePage.CONVERSATION) {
+            TelegramNavigation(
+                selected = when (page) {
+                    HomePage.CONTACTS -> 1
+                    HomePage.SETTINGS -> 2
+                    HomePage.PROFILE -> 3
+                    else -> 0
+                },
+                onChats = ::showChats,
+                onContacts = { page = HomePage.CONTACTS },
+                onSettings = { page = HomePage.SETTINGS },
+                onProfile = { page = HomePage.PROFILE }
+            )
+        }
     }
 }
 
