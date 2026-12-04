@@ -72,7 +72,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             }
         }
         // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
-        if (page != HomePage.CONVERSATION) {
+        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL) {
             TelegramNavigation(
                 selected = when (page) {
                     HomePage.CONTACTS -> 1
