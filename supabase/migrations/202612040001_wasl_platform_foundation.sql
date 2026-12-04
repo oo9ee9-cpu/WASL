@@ -268,9 +268,28 @@ begin
   end loop;
 end $$;
 
+
+-- SECURITY DEFINER membership helpers avoid recursive RLS policy evaluation.
+create or replace function public.wasl_is_channel_member(p_channel uuid, p_user uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $ select exists(select 1 from wasl_channel_members where channel_id=p_channel and user_id=p_user) $;
+
+create or replace function public.wasl_is_community_member(p_community uuid, p_user uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $ select exists(select 1 from wasl_community_members where community_id=p_community and user_id=p_user) $;
+
+create or replace function public.wasl_is_community_moderator(p_community uuid, p_user uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $ select exists(select 1 from wasl_community_members where community_id=p_community and user_id=p_user and role in ('owner','admin','moderator')) $;
+
+create or replace function public.wasl_is_channel_publisher(p_channel uuid, p_user uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $ select exists(select 1 from wasl_channels c where c.id=p_channel and c.owner_id=p_user)
+or exists(select 1 from wasl_channel_members where channel_id=p_channel and user_id=p_user and role in ('owner','admin','editor')) $;
+
 drop policy if exists wasl_channels_read on public.wasl_channels;
 create policy wasl_channels_read on public.wasl_channels for select to authenticated
-using (is_public or owner_id=auth.uid() or exists(select 1 from public.wasl_channel_members m where m.channel_id=id and m.user_id=auth.uid()));
+using (is_public or owner_id=auth.uid() or public.wasl_is_channel_member(id));
 drop policy if exists wasl_channels_owner_insert on public.wasl_channels;
 create policy wasl_channels_owner_insert on public.wasl_channels for insert to authenticated with check(owner_id=auth.uid());
 drop policy if exists wasl_channels_owner_update on public.wasl_channels;
@@ -288,10 +307,10 @@ create policy wasl_channel_members_leave on public.wasl_channel_members for dele
 
 drop policy if exists wasl_channel_posts_read on public.wasl_channel_posts;
 create policy wasl_channel_posts_read on public.wasl_channel_posts for select to authenticated
-using(exists(select 1 from public.wasl_channels c where c.id=channel_id and (c.is_public or c.owner_id=auth.uid() or exists(select 1 from public.wasl_channel_members m where m.channel_id=c.id and m.user_id=auth.uid()))));
+using(exists(select 1 from public.wasl_channels c where c.id=channel_id and (c.is_public or c.owner_id=auth.uid() or public.wasl_is_channel_member(c.id))));
 drop policy if exists wasl_channel_posts_author_insert on public.wasl_channel_posts;
 create policy wasl_channel_posts_author_insert on public.wasl_channel_posts for insert to authenticated
-with check(author_id=auth.uid() and exists(select 1 from public.wasl_channel_members m where m.channel_id=channel_id and m.user_id=auth.uid() and m.role in ('owner','admin','editor')));
+with check(author_id=auth.uid() and public.wasl_is_channel_publisher(channel_id));
 drop policy if exists wasl_channel_posts_author_update on public.wasl_channel_posts;
 create policy wasl_channel_posts_author_update on public.wasl_channel_posts for update to authenticated
 using(author_id=auth.uid() or exists(select 1 from public.wasl_channels c where c.id=channel_id and c.owner_id=auth.uid()))
@@ -306,7 +325,7 @@ create policy wasl_channel_comments_delete on public.wasl_channel_comments for d
 
 drop policy if exists wasl_communities_read on public.wasl_communities;
 create policy wasl_communities_read on public.wasl_communities for select to authenticated
-using(is_public or owner_id=auth.uid() or exists(select 1 from public.wasl_community_members m where m.community_id=id and m.user_id=auth.uid()));
+using(is_public or owner_id=auth.uid() or public.wasl_is_community_member(id));
 drop policy if exists wasl_communities_insert on public.wasl_communities;
 create policy wasl_communities_insert on public.wasl_communities for insert to authenticated with check(owner_id=auth.uid());
 drop policy if exists wasl_communities_update on public.wasl_communities;
@@ -324,10 +343,10 @@ create policy wasl_community_members_leave on public.wasl_community_members for 
 
 drop policy if exists wasl_topics_read on public.wasl_topics;
 create policy wasl_topics_read on public.wasl_topics for select to authenticated
-using(exists(select 1 from public.wasl_communities c where c.id=community_id and (c.is_public or exists(select 1 from public.wasl_community_members m where m.community_id=c.id and m.user_id=auth.uid()))));
+using(exists(select 1 from public.wasl_communities c where c.id=community_id and (c.is_public or public.wasl_is_community_member(c.id))));
 drop policy if exists wasl_topics_insert on public.wasl_topics;
 create policy wasl_topics_insert on public.wasl_topics for insert to authenticated
-with check(created_by=auth.uid() and exists(select 1 from public.wasl_community_members m where m.community_id=community_id and m.user_id=auth.uid() and m.role in ('owner','admin','moderator')));
+with check(created_by=auth.uid() and public.wasl_is_community_moderator(community_id));
 drop policy if exists wasl_topics_update on public.wasl_topics;
 create policy wasl_topics_update on public.wasl_topics for update to authenticated
 using(exists(select 1 from public.wasl_community_members m where m.community_id=community_id and m.user_id=auth.uid() and m.role in ('owner','admin','moderator')));
