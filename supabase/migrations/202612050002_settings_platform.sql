@@ -10,7 +10,7 @@ alter table public.user_settings enable row level security;
 drop policy if exists settings_own_all on public.user_settings;
 create policy settings_own_all on public.user_settings for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id);
 
-create or replace view public.user_privacy_public as
+create or replace view public.user_privacy_public with (security_invoker=true) as
 select user_id,data->>'vis_last_seen' vis_last_seen,data->>'vis_online' vis_online,
  data->>'hide_typing' hide_typing,data->>'hide_read_receipts' hide_read_receipts,
  data->>'who_add_groups' who_add_groups,data->>'who_message_first' who_message_first,
@@ -141,7 +141,7 @@ grant execute on function public.delete_my_account() to authenticated;
 create or replace function public.clear_my_chats() returns void language plpgsql security definer set search_path=public as $$
 begin
  if auth.uid() is null then raise exception 'not authenticated'; end if;
- delete from public.messages where sender_id=auth.uid() or receiver_id=auth.uid();
+ delete from public.messages where sender_id=auth.uid() or recipient_id=auth.uid();
 end $$;
 revoke all on function public.clear_my_chats() from public,anon;
 grant execute on function public.clear_my_chats() to authenticated;
@@ -154,3 +154,11 @@ begin
  and coalesce(u.last_sign_in_at,u.created_at)<now()-make_interval(months=>(s.data->>'self_destruct_months')::int);
 end $$;
 revoke all on function public.purge_inactive_accounts() from public,anon,authenticated;
+
+
+-- Explicit Data API grants; row access remains restricted by the policies above.
+grant usage on schema public to authenticated;
+grant select,insert,update,delete on public.user_settings,public.user_devices,public.blocked_users,public.profile_photos,public.account_activity,public.verification_requests,public.support_tickets,public.bug_reports,public.feature_requests,public.feature_votes,public.app_config to authenticated;
+grant usage,select on all sequences in schema public to authenticated;
+drop policy if exists avatars_public_read on storage.objects;
+create policy avatars_public_read on storage.objects for select using(bucket_id='avatars');
