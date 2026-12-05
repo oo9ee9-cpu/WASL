@@ -109,6 +109,7 @@ begin
 end $$;
 drop trigger if exists trg_feature_votes on public.feature_votes;
 create trigger trg_feature_votes after insert or delete on public.feature_votes for each row execute function public.bump_feature_votes();
+revoke all on function public.bump_feature_votes() from public,anon,authenticated;
 
 create table if not exists public.app_config(
  id int primary key default 1,latest_version_code int not null default 1,latest_version_name text not null default '1.0',
