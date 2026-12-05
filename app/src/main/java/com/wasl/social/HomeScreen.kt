@@ -241,7 +241,7 @@ private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: (
         verticalAlignment = Alignment.CenterVertically
     ) {
         TelegramNavigationItem(Icons.Default.ChatBubble, "المحادثات", selected == 0, onChats)
-        TelegramNavigationItem(Icons.Default.Person, "جهات الاتصال", selected == 1, onContacts)
+        TelegramNavigationItem(Icons.Default.DynamicFeed, "المنشورات", selected == 1, onContacts)
         TelegramNavigationItem(Icons.Default.Settings, "الإعدادات", selected == 2, onSettings)
         TelegramNavigationItem(Icons.Default.AccountCircle, "الملف الشخصي", selected == 3, onProfile)
     }
