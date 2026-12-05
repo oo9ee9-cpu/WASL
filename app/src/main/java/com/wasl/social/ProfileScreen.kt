@@ -199,11 +199,19 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
                     listOf("sunset" to "الأصلي", "blue" to "أزرق ليلي", "green" to "أخضر", "purple" to "بنفسجي", "red" to "أحمر", "gold" to "ذهبي").forEach { (key, label) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = {
-                            theme = key; themeMenu = false
+                            themeMenu = false
                             profile?.let { p ->
                                 scope.launch {
-                                    runCatching { withContext(Dispatchers.IO) { apiRequest(context, "/rest/v1/profiles?id=eq.${p.id}", "PATCH", JSONObject().put("theme", key)) } }
-                                    profile = p.copy(theme = key)
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            apiRequest(context, "/rest/v1/profiles?id=eq.${p.id}", "PATCH", JSONObject().put("theme", key))
+                                        }
+                                        theme = key
+                                        profile = p.copy(theme = key)
+                                        Toast.makeText(context, "تم حفظ الثيم", Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, e.message ?: "تعذر حفظ الثيم", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             }
                         })
@@ -285,17 +293,17 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
 }
 
 @Composable
-private fun ProfileMetric(label: String, count: Int, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(15.dp)).background(ProfileCard).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun ProfileMetric(label: String, count: Int, modifier: Modifier, palette: ProfilePalette) {
+    Column(modifier.clip(RoundedCornerShape(15.dp)).background(palette.card).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(formatCount(count), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
         Text(label, color = palette.muted, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun ProfileInfo(label: String, value: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(ProfileCard).padding(15.dp)) {
-        Text(label, color = ProfileMuted, fontSize = 12.sp)
+private fun ProfileInfo(label: String, value: String, palette: ProfilePalette) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(palette.card).padding(15.dp)) {
+        Text(label, color = palette.muted, fontSize = 12.sp)
         Spacer(Modifier.height(5.dp))
         Text(value.ifBlank { "غير متوفر" }, color = Color.White, fontSize = 15.sp)
     }
