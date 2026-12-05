@@ -130,3 +130,32 @@ private fun uploadMedia(ctx:Context,uid:String,uri:Uri):String{
 }
 private fun sharePost(ctx:Context,id:String){val i=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,WASL_URL+"/post/"+id);ctx.startActivity(android.content.Intent.createChooser(i,"مشاركة"))}
 private fun copyPost(ctx:Context,id:String){(ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("WASL",WASL_URL+"/post/"+id));Toast.makeText(ctx,"تم نسخ الرابط",Toast.LENGTH_SHORT).show()}
+
+
+@Composable
+internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit) {
+ val ctx=LocalContext.current
+ var name by remember{mutableStateOf("")};var username by remember{mutableStateOf("")}
+ var bio by remember{mutableStateOf("")};var avatar by remember{mutableStateOf<String?>(null)}
+ var loading by remember{mutableStateOf(true)};var error by remember{mutableStateOf<String?>(null)}
+ LaunchedEffect(userId) {
+  try { withContext(Dispatchers.IO) {
+   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,full_name,username,bio,avatar_url&id=eq."+userId+"&limit=1"))
+   val row=rows.optJSONObject(0)?:error("لم يتم العثور على المستخدم")
+   name=row.optString("full_name");username=row.optString("username");bio=row.optString("bio");avatar=row.optString("avatar_url").takeIf{it.isNotBlank()}
+  }} catch(e:Exception){error=e.message} finally{loading=false}
+ }
+ Column(Modifier.fillMaxSize().background(Color(0xFF0A101D)).statusBarsPadding().padding(18.dp)) {
+  Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=Color.White,modifier=Modifier.clickable(onClick=onBack));Spacer(Modifier.width(14.dp));Text("الملف الشخصي",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)}
+  if(loading)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+  else if(error!=null)Text(error.orEmpty(),color=Color.White,modifier=Modifier.padding(top=25.dp))
+  else Column(Modifier.fillMaxWidth().padding(top=35.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+   Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF344365)),contentAlignment=Alignment.Center) {
+    if(avatar!=null)AsyncImage(avatar,null,modifier=Modifier.fillMaxSize().clip(CircleShape)) else Text(name.take(1),color=Color.White,fontSize=35.sp)
+   }
+   Spacer(Modifier.height(15.dp));Text(name,color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+   Text("@"+username,color=Color(0xFF9C83F2),fontSize=16.sp)
+   if(bio.isNotBlank())Text(bio,color=Color(0xFFD3DCE4),modifier=Modifier.padding(top=15.dp))
+  }
+ }
+}
