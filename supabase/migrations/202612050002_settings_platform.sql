@@ -6,6 +6,8 @@ create table if not exists public.user_settings(
  data jsonb not null default '{}'::jsonb,
  updated_at timestamptz not null default now()
 );
+-- Preserve the pre-existing legacy settings column while adding the new JSON payload column.
+alter table public.user_settings add column if not exists data jsonb not null default '{}'::jsonb;
 alter table public.user_settings enable row level security;
 drop policy if exists settings_own_all on public.user_settings;
 create policy settings_own_all on public.user_settings for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id);
