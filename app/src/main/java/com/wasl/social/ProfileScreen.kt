@@ -227,18 +227,18 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         } else if (profile == null) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(error ?: "تعذر تحميل الملف", color = Color.White)
-                TextButton(onClick = ::loadProfile) { Text("إعادة المحاولة", color = ProfileBlue) }
+                TextButton(onClick = ::loadProfile) { Text("إعادة المحاولة", color = palette.accent) }
             }
         } else if (editing) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(104.dp).clip(CircleShape).background(ProfileCard).clickable {
+                Box(Modifier.size(104.dp).clip(CircleShape).background(palette.card).clickable {
                     imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, contentAlignment = Alignment.Center) {
                     if (avatarUri != null) AsyncImage(model = avatarUri, contentDescription = null, modifier = Modifier.fillMaxSize())
                     else if (!profile!!.avatarUrl.isNullOrBlank()) AsyncImage(model = profile!!.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
-                    else Icon(Icons.Default.AddAPhoto, null, tint = ProfileBlue, modifier = Modifier.size(46.dp))
+                    else Icon(Icons.Default.AddAPhoto, null, tint = palette.accent, modifier = Modifier.size(46.dp))
                 }
-                TextButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("تغيير الصورة", color = ProfileBlue) }
+                TextButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("تغيير الصورة", color = palette.accent) }
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("الاسم") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(username, { username = it.lowercase().filter { c -> c in 'a'..'z' || c in '0'..'9' || c == '_' }.take(20) }, label = { Text("اسم المستخدم") }, prefix = { Text("@") }, modifier = Modifier.fillMaxWidth())
@@ -259,16 +259,16 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
             val p = profile!!
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(24.dp))
-                Box(Modifier.size(124.dp).clip(CircleShape).background(ProfileBlue), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(124.dp).clip(CircleShape).background(palette.accent), contentAlignment = Alignment.Center) {
                     if (!p.avatarUrl.isNullOrBlank()) AsyncImage(model = p.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
                     else Icon(Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(90.dp))
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p.fullName.ifBlank { p.username }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    if (p.verified) { Spacer(Modifier.width(5.dp)); Icon(Icons.Default.Verified, null, tint = ProfileBlue) }
+                    if (p.verified) { Spacer(Modifier.width(5.dp)); Icon(Icons.Default.Verified, null, tint = palette.accent) }
                 }
-                Text("@${p.username}", color = ProfileBlue, fontSize = 16.sp)
+                Text("@${p.username}", color = palette.accent, fontSize = 16.sp)
                 if (p.bio.isNotBlank()) Text(p.bio, color = Color(0xFFD3DCE4), modifier = Modifier.padding(top = 12.dp))
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
