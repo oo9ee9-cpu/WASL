@@ -1,22 +1,21 @@
 package com.wasl.social
-
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -26,221 +25,45 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val SettingsBg = Color(0xFF101923)
-private val SettingsCard = Color(0xFF1E2A36)
-private val SettingsBlue = Color(0xFF69B8EA)
-private val SettingsMuted = Color(0xFF91A0AE)
-
-private suspend fun securityRequest(path: String, method: String, body: JSONObject, accessToken: String? = null): JSONObject =
-    withContext(Dispatchers.IO) {
-        val connection = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 15000
-            readTimeout = 20000
-            setRequestProperty("apikey", WASL_ANON)
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Accept", "application/json")
-            if (!accessToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
-            doOutput = true
-        }
-        try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
-            if (code !in 200..299) {
-                val message = json.optString("msg").ifBlank { json.optString("message") }
-                    .ifBlank { json.optString("error_description") }.ifBlank { "فشل الاتصال بالخادم ($code)." }
-                throw IllegalStateException(message)
-            }
-            json
-        } finally { connection.disconnect() }
-    }
-
-private enum class SettingsPage { ROOT, PRIVACY, TWO_STEP }
-
-@Composable
-fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
-    var page by remember { mutableStateOf(SettingsPage.ROOT) }
-    when (page) {
-        SettingsPage.ROOT -> SettingsRoot(
-            onBack = onBack,
-            onPrivacy = { page = SettingsPage.PRIVACY },
-            onSignOut = onSignOut
-        )
-        SettingsPage.PRIVACY -> PrivacySecurityScreen(
-            onBack = { page = SettingsPage.ROOT },
-            onTwoStep = { page = SettingsPage.TWO_STEP }
-        )
-        SettingsPage.TWO_STEP -> TwoStepSetupScreen(onBack = { page = SettingsPage.PRIVACY })
-    }
+private data class SG(val title:String,val sub:String,val icon:ImageVector,val keys:List<Triple<String,String,Boolean>>)
+private val SGROUPS=listOf(
+ SG("الخصوصية والأمان","حماية الحساب والظهور",Icons.Default.Security,listOf(Triple("قفل التطبيق","lock_enabled",false),Triple("منع لقطات الشاشة","screen_secure",false),Triple("إخفاء محتوى الإشعارات","hide_notif_content",false),Triple("إخفاء آخر ظهور","vis_last_seen",false),Triple("إخفاء الاتصال","vis_online",false),Triple("إخفاء مؤشر الكتابة","hide_typing",false),Triple("إخفاء القراءة","hide_read_receipts",false),Triple("معاينة الروابط","link_preview",true))),
+ SG("الحساب والأجهزة","الجلسات والنشاط",Icons.Default.ManageAccounts,listOf(Triple("مزامنة الإعدادات","settings_sync",true))),
+ SG("المحادثات","الرسائل والترجمة",Icons.Default.Chat,listOf(Triple("الإرسال بزر Enter","enter_to_send",false),Triple("الترجمة","translate_enabled",false),Triple("تعديل الرسائل","edit_messages",true),Triple("الرسائل المجدولة","scheduled_enabled",false),Triple("الأرشفة التلقائية","auto_archive_keep_hidden",false))),
+ SG("المنشورات","الخصوصية والتفاعل",Icons.Default.DynamicFeed,listOf(Triple("إخفاء أعداد الإعجابات","hide_like_counts",false),Triple("مراجعة الإشارات","tags_review",true),Triple("منع تنزيل الوسائط","block_media_download",false),Triple("أرشفة المنشورات","archive_old_posts",false))),
+ SG("المظهر والتخصيص","الثيم والألوان والخطوط",Icons.Default.Palette,listOf(Triple("AMOLED","amoled",false),Triple("الرسوم المتحركة","animations",true),Triple("راحة العين","eye_comfort",false),Triple("التباين العالي","high_contrast",false),Triple("وضع اليد الواحدة","one_handed",false))),
+ SG("الإشعارات والأصوات","النغمات والاهتزاز",Icons.Default.Notifications,listOf(Triple("الإشعارات داخل التطبيق","in_app_banners",true),Triple("الأصوات","in_app_sounds",true),Triple("إشارات المجموعات فقط","groups_mentions_only",false),Triple("انضمام جهات الاتصال","notify_contact_joined",true))),
+ SG("البيانات والتخزين","التحميل والجودة",Icons.Default.Storage,listOf(Triple("توفير البيانات","data_saver",false),Triple("الحفظ في المعرض","save_to_gallery",false),Triple("تشغيل الفيديو تلقائياً","video_autoplay",false),Triple("كتم الفيديو","video_muted",true))),
+ SG("الوسائط والكاميرا","الصوت والتصوير",Icons.Default.PhotoCamera,listOf(Triple("رفع الهاتف لتشغيل الصوت","raise_to_speak",false),Triple("مستشعر القرب","proximity_sensor",true),Triple("شبكة الكاميرا","cam_grid",false),Triple("تقليل الضوضاء","noise_suppress",true))),
+ SG("الشبكة والاتصال","المزامنة والعمل دون اتصال",Icons.Default.Wifi,listOf(Triple("مزامنة الخلفية","background_sync",true),Triple("طابور دون اتصال","offline_queue",true),Triple("DNS آمن","doh_on",false))),
+ SG("إمكانية الوصول","سهولة القراءة والاستخدام",Icons.Default.Accessibility,listOf(Triple("تحسين قارئ الشاشة","screen_reader_opt",false),Triple("تأكيد إرسال الوسائط","confirm_media_send",true))),
+ SG("الذكاء والمساعد","المساعدة والحالة",Icons.Default.AutoAwesome,listOf(Triple("تلخيص المحتوى","ai_summarize",false),Triple("اقتراح صياغة","ai_compose",false),Triple("وضع غير متاح","away_on",false),Triple("تذكير النوم","bedtime_on",false))),
+ SG("المتقدم والمطورون","الأداء والميزات التجريبية",Icons.Default.Tune,listOf(Triple("الميزات التجريبية","labs_enabled",false),Triple("وضع الأجهزة الضعيفة","low_ram",false),Triple("المتصفح الداخلي","in_app_browser",true)))
+)
+@Composable fun SettingsScreen(onBack:()->Unit,onSignOut:()->Unit){
+ val ctx=LocalContext.current;val store= remember{SettingsStore(ctx)};val c=LocalAppColors.current;var page by remember{mutableStateOf<SG?>(null)};var info by remember{mutableStateOf<String?>(null)};val scope= rememberCoroutineScope()
+ Column(Modifier.fillMaxSize().background(c.bg)){
+  Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={if(page!=null)page=null else onBack()}){Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=c.text)};Column(Modifier.weight(1f)){Text(page?.title?:"الإعدادات",color=c.text,fontSize=21.sp,fontWeight=FontWeight.Bold);Text(page?.sub?:"مركز التحكم في حسابك وتطبيقك",color=c.sub,fontSize=11.sp)}}
+  if(page==null)Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(15.dp)){
+   Card(colors=CardDefaults.cardColors(containerColor=c.card),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("إعدادات الحساب",color=c.sub);Text("تحكّم كامل بتجربتك في WASL",color=c.text,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("الخصوصية والأمان والمحادثات والمنشورات والمظهر والبيانات والمزيد.",color=c.sub,fontSize=12.sp)}}
+   Spacer(Modifier.height(12.dp))
+   SGROUPS.forEach{g->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(15.dp)).clickable{page=g}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(g.icon,null,tint=c.accent,modifier=Modifier.size(27.dp));Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text(g.title,color=c.text,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Text(g.sub,color=c.sub,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
+   listOf("الأجهزة النشطة","سجل نشاط الحساب","تصدير الإعدادات","الدعم الفني","حول WASL").forEach{Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{info=it}.padding(15.dp)){Text(it,color=c.text)}}
+   OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth().padding(top=10.dp)){Text("تسجيل الخروج",color=c.accent)}
+  }else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=15.dp)){
+   page!!.keys.forEach{(label,key,def)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=c.text,modifier=Modifier.weight(1f));Switch(checked=store.bool(key,def),onCheckedChange={store.put(key,it);if(key=="settings_sync"&&it)scope.launch{info=syncPrefs(ctx,store)}})}}
+   if(page!!.title=="المظهر والتخصيص"){
+    PickSetting("المظهر",store.str(SK.THEME_MODE,"dark"),listOf("dark" to "داكن","light" to "فاتح","system" to "النظام")){store.put(SK.THEME_MODE,it)}
+    PickSetting("اللون",store.str(SK.ACCENT,"#69B8EA"),listOf("#69B8EA" to "أزرق","#2ECC71" to "أخضر","#9B59F6" to "بنفسجي","#F44336" to "أحمر")){store.put(SK.ACCENT,it)}
+    PickSetting("الخط",store.str(SK.FONT,"system"),listOf("system" to "افتراضي","cairo" to "Cairo","tajawal" to "Tajawal","ibmplex" to "IBM Plex Arabic")){store.put(SK.FONT,it)}
+    PickSetting("اللغة",store.str(SK.LANGUAGE,"system"),listOf("system" to "لغة الجهاز","ar" to "العربية","en" to "English","tr" to "Türkçe")){store.put(SK.LANGUAGE,it)}
+   }
+   if(page!!.title=="الخصوصية والأمان")PickSetting("آخر ظهور",store.str(SK.VIS_LAST_SEEN,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){store.put(SK.VIS_LAST_SEEN,it)}
+   if(page!!.title=="المنشورات")PickSetting("خصوصية المنشور",store.str(SK.POST_PRIVACY,"public"),listOf("public" to "عام","followers" to "المتابعون","private" to "أنا فقط")){store.put(SK.POST_PRIVACY,it)}
+   Button(onClick={scope.launch{info=syncPrefs(ctx,store)}},modifier=Modifier.fillMaxWidth().padding(top=15.dp)){Text("مزامنة الإعدادات الآن")}
+  }
+ }
+ info?.let{AlertDialog(onDismissRequest={info=null},confirmButton={TextButton(onClick={info=null}){Text("حسناً")}},text={Text(it)})}
 }
-
-@Composable
-private fun SettingsRoot(onBack: () -> Unit, onPrivacy: () -> Unit, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(SettingsBg).verticalScroll(rememberScrollState()).padding(20.dp)) {
-        SettingsHeader("الإعدادات", onBack)
-        Spacer(Modifier.height(28.dp))
-        Text("إعدادات الحساب", color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(22.dp))
-        SettingsRow("الخصوصية والأمان", "إدارة حماية حسابك وطرق التحقق", Icons.Default.Security, onPrivacy)
-        Spacer(Modifier.height(14.dp))
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("تسجيل الخروج", color = SettingsBlue, fontSize = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun PrivacySecurityScreen(onBack: () -> Unit, onTwoStep: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(SettingsBg).verticalScroll(rememberScrollState()).padding(20.dp)) {
-        SettingsHeader("الخصوصية والأمان", onBack)
-        Spacer(Modifier.height(26.dp))
-        Text("الأمان", color = SettingsBlue, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
-        SettingsRow("التحقق بخطوتين", "تأكيد البريد ثم إعداد كلمة مرور إضافية", Icons.Default.Security, onTwoStep)
-        Spacer(Modifier.height(14.dp))
-        Text("ستحتاج إلى تأكيد ملكية بريدك الإلكتروني قبل إعداد الحماية الإضافية.", color = SettingsMuted, fontSize = 13.sp, lineHeight = 21.sp)
-    }
-}
-
-@Composable
-private fun TwoStepSetupScreen(onBack: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("wasl_session", 0) }
-    val accessToken = remember { prefs.getString("access_token", null).orEmpty() }
-    var email by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var stage by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    Column(Modifier.fillMaxSize().background(SettingsBg).verticalScroll(rememberScrollState()).padding(20.dp)) {
-        SettingsHeader("التحقق بخطوتين", onBack)
-        Spacer(Modifier.height(22.dp))
-        Text(
-            when (stage) {
-                0 -> "أدخل البريد الإلكتروني المرتبط بحسابك لإرسال رمز تحقق من 6 أرقام."
-                1 -> "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريدك."
-                else -> "تم تأكيد البريد. أنشئ كلمة مرور إضافية للحماية."
-            },
-            color = SettingsMuted, fontSize = 14.sp, lineHeight = 22.sp
-        )
-        Spacer(Modifier.height(20.dp))
-        when (stage) {
-            0 -> {
-                SecurityInput(email, { email = it }, "البريد الإلكتروني", KeyboardType.Email)
-                Spacer(Modifier.height(14.dp))
-                SecurityAction("تأكيد البريد", busy) {
-                    if (!email.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))) {
-                        message = "أدخل بريداً إلكترونياً صحيحاً."
-                    } else if (accessToken.isBlank()) {
-                        message = "انتهت جلسة الدخول. سجّل الدخول مجدداً."
-                    } else scope.launch {
-                        busy = true
-                        message = try {
-                            securityRequest("/auth/v1/otp", "POST", JSONObject().put("email", email.trim()).put("create_user", false), accessToken)
-                            stage = 1
-                            "تم إرسال رمز التحقق إلى بريدك الإلكتروني."
-                        } catch (e: Exception) { e.message ?: "تعذر إرسال الرمز." }
-                        finally { busy = false }
-                    }
-                }
-            }
-            1 -> {
-                SecurityInput(code, { code = it.filter(Char::isDigit).take(6) }, "رمز التحقق (6 أرقام)", KeyboardType.Number)
-                Spacer(Modifier.height(14.dp))
-                SecurityAction("تحقق من الرمز", busy) {
-                    if (code.length != 6) message = "أدخل رمزاً مكوناً من 6 أرقام."
-                    else scope.launch {
-                        busy = true
-                        message = try {
-                            val result = securityRequest("/auth/v1/verify", "POST",
-                                JSONObject().put("type", "magiclink").put("email", email.trim()).put("token", code), accessToken)
-                            result.optString("access_token").takeIf { it.isNotBlank() }?.let {
-                                prefs.edit().putString("access_token", it)
-                                    .putString("refresh_token", result.optString("refresh_token")).apply()
-                            }
-                            stage = 2
-                            "تم التحقق من البريد بنجاح."
-                        } catch (e: Exception) { e.message ?: "الرمز غير صحيح أو انتهت صلاحيته." }
-                        finally { busy = false }
-                    }
-                }
-            }
-            else -> {
-                SecurityInput(password, { password = it }, "كلمة مرور التحقق بخطوتين", KeyboardType.Password, true)
-                Spacer(Modifier.height(12.dp))
-                SecurityInput(confirm, { confirm = it }, "تأكيد كلمة المرور", KeyboardType.Password, true)
-                Spacer(Modifier.height(14.dp))
-                Text("تأكيد البريد اكتمل. حفظ كلمة المرور وتطبيقها على تسجيل الدخول يتطلب تخزيناً خادمياً آمناً وربط خطوة التحقق بتدفق تسجيل الدخول.", color = SettingsMuted, fontSize = 12.sp, lineHeight = 19.sp)
-                Spacer(Modifier.height(14.dp))
-                Button(onClick = {
-                    message = when {
-                        password.length < 8 -> "اجعل كلمة المرور 8 أحرف على الأقل."
-                        password != confirm -> "كلمتا المرور غير متطابقتين."
-                        else -> "لم يتم تفعيل الحماية بعد: لم يُربط تخزين كلمة المرور الآمن بالخادم."
-                    }
-                }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = SettingsBlue)) {
-                    Text("حفظ وتفعيل الحماية", color = Color(0xFF10202D), fontSize = 16.sp)
-                }
-            }
-        }
-        message?.let {
-            Spacer(Modifier.height(18.dp))
-            Text(it, color = if (it.contains("نجاح") || it.contains("إرسال")) SettingsBlue else Color(0xFFFF9AA7), fontSize = 13.sp, lineHeight = 20.sp)
-        }
-    }
-}
-
-@Composable
-private fun SettingsHeader(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White) }
-        Spacer(Modifier.width(8.dp))
-        Text(title, color = Color.White, fontSize = 21.sp)
-    }
-}
-
-@Composable
-private fun SettingsRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 76.dp).background(SettingsCard, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(25.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontSize = 16.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = SettingsMuted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun SecurityInput(value: String, onValueChange: (String) -> Unit, label: String, keyboard: KeyboardType, password: Boolean = false) {
-    OutlinedTextField(
-        value = value, onValueChange = onValueChange, label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-            focusedBorderColor = SettingsBlue, unfocusedBorderColor = SettingsMuted,
-            focusedLabelColor = SettingsBlue, unfocusedLabelColor = SettingsMuted
-        )
-    )
-}
-
-@Composable
-private fun SecurityAction(label: String, busy: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = SettingsBlue)) {
-        Text(if (busy) "يرجى الانتظار..." else label, color = Color(0xFF10202D), fontSize = 16.sp)
-    }
-}
+@Composable private fun PickSetting(title:String,current:String,options:List<Pair<String,String>>,onPick:(String)->Unit){val c=LocalAppColors.current;var open by remember{mutableStateOf(false)};Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(12.dp)).clickable{open=true}.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(title,color=c.text,modifier=Modifier.weight(1f));Text(options.firstOrNull{it.first==current}?.second?:current,color=c.accent);Icon(Icons.Default.ExpandMore,null,tint=c.sub)};DropdownMenu(expanded=open,onDismissRequest={open=false}){options.forEach{(v,l)->DropdownMenuItem(text={Text(l)},onClick={open=false;onPick(v)})}}}
+private suspend fun syncPrefs(ctx:Context,store:SettingsStore):String=withContext(Dispatchers.IO){try{val p=ctx.getSharedPreferences("wasl_session",0);val uid=p.getString("user_id",null)?:error("سجّل الدخول أولاً");val token=p.getString("access_token",null)?:error("انتهت جلسة الدخول");val con=(URL("$WASL_URL/rest/v1/user_settings").openConnection() as HttpURLConnection).apply{requestMethod="POST";setRequestProperty("apikey",WASL_ANON);setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Content-Type","application/json");setRequestProperty("Prefer","resolution=merge-duplicates,return=minimal");doOutput=true};try{con.outputStream.use{it.write(JSONObject().put("user_id",uid).put("data",store.exportJson()).toString().toByteArray())};if(con.responseCode !in 200..299)error("فشلت المزامنة")}finally{con.disconnect()};"تمت مزامنة الإعدادات بنجاح"}catch(e:Exception){e.message?:"تعذرت المزامنة"}}
