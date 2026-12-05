@@ -141,7 +141,7 @@ internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit) {
  LaunchedEffect(userId) {
   try { withContext(Dispatchers.IO) {
    val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,full_name,username,bio,avatar_url&id=eq."+userId+"&limit=1"))
-   val row=rows.optJSONObject(0)?:error("لم يتم العثور على المستخدم")
+   val row=rows.optJSONObject(0)?:throw IllegalStateException("لم يتم العثور على المستخدم")
    name=row.optString("full_name");username=row.optString("username");bio=row.optString("bio");avatar=row.optString("avatar_url").takeIf{it.isNotBlank()}
   }} catch(e:Exception){error=e.message} finally{loading=false}
  }
