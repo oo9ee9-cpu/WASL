@@ -134,17 +134,20 @@ private suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.I
 @Composable
 private fun WaslApp() {
     val context = LocalContext.current
+    val settings = remember { SettingsStore(context) }
     var authenticated by remember {
         mutableStateOf(context.getSharedPreferences("wasl_session", 0).getString("access_token", null).isNullOrBlank().not())
     }
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Color(0xFF29294F), primary = Violet)) {
-        if (authenticated) {
-            HomeScreen(onSignOut = {
-                context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
-                authenticated = false
-            })
-        } else {
-            AuthScreen(onAuthenticated = { authenticated = true })
+        ProvideAppSettings(settings) {
+            if (authenticated) {
+                HomeScreen(onSignOut = {
+                    context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
+                    authenticated = false
+                })
+            } else {
+                AuthScreen(onAuthenticated = { authenticated = true })
+            }
         }
     }
 }
