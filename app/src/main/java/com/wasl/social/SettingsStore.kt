@@ -42,7 +42,41 @@ class SettingsStore(context:Context){
  fun importJson(o:JSONObject){val e=prefs.edit();o.keys().forEach{k->if(k !in localOnly){when(val v=o.opt(k)){is Boolean->e.putBoolean(k,v);is String->e.putString(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Double->e.putFloat(k,v.toFloat())}}};e.apply();flow.value++}
  fun reset(){val e=prefs.edit();val keep=prefs.all.filterKeys{it.startsWith("lock_")||it==SK.LOCK_PIN_HASH||it==SK.LOCK_PIN_SALT};e.clear();keep.forEach{(k,v)->when(v){is String->e.putString(k,v);is Boolean->e.putBoolean(k,v);is Int->e.putInt(k,v)}};e.apply();flow.value++}
 }
-val LocalSettings=staticCompositionLocalOf<SettingsStore>{error("SettingsStore is not provided")}
-data class AppColors(val bg:Color,val card:Color,val text:Color,val sub:Color,val accent:Color,val border:Color,val danger:Color,val dark:Boolean)
-val LocalAppColors=staticCompositionLocalOf{AppColors(Color(0xFF101923),Color(0xFF1E2A36),Color.White,Color(0xFF91A0AE),Color(0xFF69B8EA),Color(0xFF344657),Color(0xFFFF6477),true)}
-@Composable fun ProvideAppSettings(store:SettingsStore,content:@Composable()->Unit){val tick by store.tick.collectAsState();val dark=store.str(SK.THEME_MODE,"dark")!="light";val colors=remember(tick,dark){val bg=if(dark)Color(0xFF101923) else Color(0xFFF4F6FA);val card=if(dark)Color(0xFF1E2A36) else Color.White;val text=if(dark)Color.White else Color(0xFF18202A);val sub=if(dark)Color(0xFF91A0AE) else Color(0xFF66717E);val accent=runCatching{Color(android.graphics.Color.parseColor(store.str(SK.ACCENT,"#69B8EA")))}.getOrDefault(Color(0xFF69B8EA));AppColors(bg,card,text,sub,accent,if(dark)Color(0xFF344657) else Color(0xFFE1E6EC),Color(0xFFFF6477),dark)}; androidx.compose.runtime.CompositionLocalProvider(LocalSettings provides store,LocalAppColors provides colors){content()} }
+val LocalSettings = staticCompositionLocalOf<SettingsStore> { error("SettingsStore is not provided") }
+
+data class AppColors(
+    val bg: Color, val card: Color, val text: Color, val sub: Color,
+    val accent: Color, val border: Color, val danger: Color, val dark: Boolean
+)
+
+val LocalAppColors = staticCompositionLocalOf {
+    AppColors(
+        Color(0xFF101923), Color(0xFF1E2A36), Color.White, Color(0xFF91A0AE),
+        Color(0xFF69B8EA), Color(0xFF344657), Color(0xFFFF6477), true
+    )
+}
+
+@Composable
+fun ProvideAppSettings(store: SettingsStore, content: @Composable () -> Unit) {
+    val tick by store.tick.collectAsState()
+    val dark = store.str(SK.THEME_MODE, "dark") != "light"
+    val colors = remember(tick, dark) {
+        val bg = if (dark) Color(0xFF101923) else Color(0xFFF4F6FA)
+        val card = if (dark) Color(0xFF1E2A36) else Color.White
+        val text = if (dark) Color.White else Color(0xFF18202A)
+        val sub = if (dark) Color(0xFF91A0AE) else Color(0xFF66717E)
+        val accent = runCatching {
+            Color(android.graphics.Color.parseColor(store.str(SK.ACCENT, "#69B8EA")))
+        }.getOrDefault(Color(0xFF69B8EA))
+        AppColors(
+            bg, card, text, sub, accent,
+            if (dark) Color(0xFF344657) else Color(0xFFE1E6EC),
+            Color(0xFFFF6477), dark
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalSettings provides store,
+        LocalAppColors provides colors,
+        content = content
+    )
+}
