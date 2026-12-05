@@ -47,6 +47,20 @@ private val ProfileCard = Color(0xFF243647)
 private val ProfileBlue = Color(0xFF35A9E8)
 private val ProfileMuted = Color(0xFF91A0AE)
 
+private data class ProfilePalette(
+    val background: Color, val card: Color, val accent: Color,
+    val muted: Color, val text: Color
+)
+
+private fun profilePalette(key: String): ProfilePalette = when (key) {
+    "blue" -> ProfilePalette(Color(0xFF020617), Color(0xFF0B2A5B), Color(0xFF1E90FF), Color(0xFF9BBCE8), Color.White)
+    "green" -> ProfilePalette(Color(0xFF010A04), Color(0xFF0B3D14), Color(0xFF39FF14), Color(0xFF9BC9A0), Color.White)
+    "purple" -> ProfilePalette(Color(0xFF0A0014), Color(0xFF2A0F45), Color(0xFFB44CFF), Color(0xFFC5A6D9), Color.White)
+    "red" -> ProfilePalette(Color(0xFF120000), Color(0xFF3A0808), Color(0xFFFF1E1E), Color(0xFFD9A0A0), Color.White)
+    "gold" -> ProfilePalette(Color(0xFF0A0600), Color(0xFF3A2608), Color(0xFFFFC43D), Color(0xFFD7C49B), Color.White)
+    else -> ProfilePalette(Color(0xFF1E2A36), Color(0xFF243647), Color(0xFF35A9E8), Color(0xFF91A0AE), Color.White)
+}
+
 private fun formatCount(n: Int): String = when {
     n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000f)
     n >= 1_000 -> String.format("%.1fK", n / 1_000f)
@@ -175,13 +189,13 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(ProfileBg)) {
+    val palette = profilePalette(theme)\n\n    Column(Modifier.fillMaxSize().background(palette.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
-            Text("الملف الشخصي", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("الملف الشخصي", color = palette.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Box {
-                IconButton(onClick = { themeMenu = true }) { Icon(Icons.Default.Palette, null, tint = ProfileBlue) }
+                IconButton(onClick = { themeMenu = true }) { Icon(Icons.Default.Palette, null, tint = palette.accent) }
                 DropdownMenu(expanded = themeMenu, onDismissRequest = { themeMenu = false }) {
                     listOf("sunset" to "الأصلي", "blue" to "أزرق ليلي", "green" to "أخضر", "purple" to "بنفسجي", "red" to "أحمر", "gold" to "ذهبي").forEach { (key, label) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -199,7 +213,7 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         }
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ProfileBlue) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = palette.accent) }
         } else if (profile == null) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(error ?: "تعذر تحميل الملف", color = Color.White)
@@ -248,15 +262,15 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 if (p.bio.isNotBlank()) Text(p.bio, color = Color(0xFFD3DCE4), modifier = Modifier.padding(top = 12.dp))
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProfileMetric("يتابع", p.following, Modifier.weight(1f))
-                    ProfileMetric("المتابعون", p.followers, Modifier.weight(1f))
-                    ProfileMetric("المنشورات", p.posts, Modifier.weight(1f))
+                    ProfileMetric("يتابع", p.following, Modifier.weight(1f), palette)
+                    ProfileMetric("المتابعون", p.followers, Modifier.weight(1f), palette)
+                    ProfileMetric("المنشورات", p.posts, Modifier.weight(1f), palette)
                 }
                 Spacer(Modifier.height(18.dp))
-                ProfileInfo("البريد الإلكتروني", email)
-                ProfileInfo("اسم المستخدم", "@${p.username}")
-                ProfileInfo("تاريخ الميلاد", if (p.birthDate.isNullOrBlank()) "غير محدد" else if (p.birthPublic) p.birthDate else "خاص")
-                ProfileInfo("نبذة", p.bio.ifBlank { "غير مضافة" })
+                ProfileInfo("البريد الإلكتروني", email, palette)
+                ProfileInfo("اسم المستخدم", "@${p.username}", palette)
+                ProfileInfo("تاريخ الميلاد", if (p.birthDate.isNullOrBlank()) "غير محدد" else if (p.birthPublic) p.birthDate else "خاص", palette)
+                ProfileInfo("نبذة", p.bio.ifBlank { "غير مضافة" }, palette)
                 error?.let { Text(it, color = Color(0xFFFF9AA7), modifier = Modifier.padding(8.dp)) }
                 Spacer(Modifier.height(18.dp))
                 Button(onClick = { editing = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -274,7 +288,7 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
 private fun ProfileMetric(label: String, count: Int, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(15.dp)).background(ProfileCard).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(formatCount(count), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-        Text(label, color = ProfileMuted, fontSize = 12.sp)
+        Text(label, color = palette.muted, fontSize = 12.sp)
     }
 }
 
