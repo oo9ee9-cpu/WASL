@@ -139,7 +139,7 @@ private fun WaslApp() {
         mutableStateOf(context.getSharedPreferences("wasl_session", 0).getString("access_token", null).isNullOrBlank().not())
     }
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Color(0xFF29294F), primary = Violet)) {
-        ProvideAppSettings(settings) {
+        ProvideAppSettings(settings, content = {
             if (authenticated) {
                 HomeScreen(onSignOut = {
                     context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
@@ -148,7 +148,7 @@ private fun WaslApp() {
             } else {
                 AuthScreen(onAuthenticated = { authenticated = true })
             }
-        }
+        })
     }
 }
 
