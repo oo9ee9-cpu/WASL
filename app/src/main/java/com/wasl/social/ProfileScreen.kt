@@ -189,7 +189,9 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         }
     }
 
-    val palette = profilePalette(theme)\n\n    Column(Modifier.fillMaxSize().background(palette.background)) {
+    val palette = profilePalette(theme)
+
+    Column(Modifier.fillMaxSize().background(palette.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
             Text("الملف الشخصي", color = palette.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
