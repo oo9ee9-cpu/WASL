@@ -88,7 +88,34 @@ internal fun PostsScreen(onBack:()->Unit,onOpenProfile:(String)->Unit,onComment:
   TextButton(onClick={copyPost(ctx,p.id);menu=null}){Text("نسخ الرابط")}
   TextButton(onClick={menu=null;report=p}){Text("إبلاغ")}
  }},confirmButton={TextButton(onClick={menu=null}){Text("إغلاق")}})}
- report?.let{p->AlertDialog(onDismissRequest={report=null},title={Text("الإبلاغ عن المنشور")},text={Text("هل تريد الإبلاغ عن هذا المنشور؟")},confirmButton={TextButton(onClick={scope.launch{try{withContext(Dispatchers.IO){apiPostWithSessionRefresh(ctx,"/rest/v1/post_reports",JSONObject().put("post_id",p.id).put("reporter_id",uid).put("reason","other"))}}catch(_:Exception){};report=null}){Text("إرسال")}},dismissButton={TextButton(onClick={report=null}){Text("إلغاء")}})}
+ report?.let { post ->
+  AlertDialog(
+   onDismissRequest = { report = null },
+   title = { Text("الإبلاغ عن المنشور") },
+   text = { Text("هل تريد الإبلاغ عن هذا المنشور؟") },
+   confirmButton = {
+    TextButton(onClick = {
+     scope.launch {
+      try {
+       withContext(Dispatchers.IO) {
+        apiPostWithSessionRefresh(
+         ctx,
+         "/rest/v1/post_reports",
+         JSONObject().put("post_id", post.id).put("reporter_id", uid).put("reason", "other")
+        )
+       }
+       Toast.makeText(ctx, "تم إرسال البلاغ", Toast.LENGTH_SHORT).show()
+      } catch (e: Exception) {
+       Toast.makeText(ctx, e.message ?: "تعذر إرسال البلاغ", Toast.LENGTH_SHORT).show()
+      } finally {
+       report = null
+      }
+     }
+    }) { Text("إرسال") }
+   },
+   dismissButton = { TextButton(onClick = { report = null }) { Text("إلغاء") } }
+  )
+ }
 }
 
 @Composable
