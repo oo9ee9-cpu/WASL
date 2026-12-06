@@ -69,6 +69,7 @@ private val SGROUPS=listOf(
  var confirm by remember{mutableStateOf("")}
  var revision by remember{mutableIntStateOf(0)}
  fun runTask(task:suspend()->String){scope.launch{busy=true;info=try{task()}catch(e:Exception){e.message?: "حدث خطأ غير متوقع"};busy=false}}
+ fun saveLocal(key:String,value:Any){store.put(key,value);if(store.bool("settings_sync",true))runTask{saveCloudSettings(ctx,store)}}
  LaunchedEffect(Unit){
   runCatching { withContext(Dispatchers.IO){registerCurrentDevice(ctx)} }
   runCatching { withContext(Dispatchers.IO){logAccountEvent(ctx,"opened_settings")} }
@@ -90,25 +91,25 @@ private val SGROUPS=listOf(
    page!!.keys.forEach{(label,key,def)->
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
      Text(label,color=c.text,modifier=Modifier.weight(1f))
-     Switch(checked=store.bool(key,def),onCheckedChange={v->store.put(key,v);if(key=="settings_sync"&&v)runTask{saveCloudSettings(ctx,store)};if(key=="screen_secure")info=if(v)"سيُمنع تصوير الشاشة في واجهة التطبيق." else "تم السماح بتصوير الشاشة."})
+     Switch(checked=store.bool(key,def),onCheckedChange={v->saveLocal(key,v);if(key=="screen_secure")info=if(v)"سيُمنع تصوير الشاشة في واجهة التطبيق." else "تم السماح بتصوير الشاشة."})
     }
    }
    if(page!!.title=="المظهر والتخصيص"){
-    PickSetting("المظهر",store.str(SK.THEME_MODE,"dark"),listOf("dark" to "داكن","light" to "فاتح","system" to "النظام")){store.put(SK.THEME_MODE,it)}
-    PickSetting("اللون",store.str(SK.ACCENT,"#69B8EA"),listOf("#69B8EA" to "أزرق","#2ECC71" to "أخضر","#9B59F6" to "بنفسجي","#F44336" to "أحمر")){store.put(SK.ACCENT,it)}
-    PickSetting("الخط",store.str(SK.FONT,"system"),listOf("system" to "افتراضي","cairo" to "Cairo","tajawal" to "Tajawal","ibmplex" to "IBM Plex Arabic")){store.put(SK.FONT,it)}
-    PickSetting("اللغة",store.str(SK.LANGUAGE,"system"),listOf("system" to "لغة الجهاز","ar" to "العربية","en" to "English","tr" to "Türkçe")){store.put(SK.LANGUAGE,it)}
+    PickSetting("المظهر",store.str(SK.THEME_MODE,"dark"),listOf("dark" to "داكن","light" to "فاتح","system" to "النظام")){saveLocal(SK.THEME_MODE,it)}
+    PickSetting("اللون",store.str(SK.ACCENT,"#69B8EA"),listOf("#69B8EA" to "أزرق","#2ECC71" to "أخضر","#9B59F6" to "بنفسجي","#F44336" to "أحمر")){saveLocal(SK.ACCENT,it)}
+    PickSetting("الخط",store.str(SK.FONT,"system"),listOf("system" to "افتراضي","cairo" to "Cairo","tajawal" to "Tajawal","ibmplex" to "IBM Plex Arabic")){saveLocal(SK.FONT,it)}
+    PickSetting("اللغة",store.str(SK.LANGUAGE,"system"),listOf("system" to "لغة الجهاز","ar" to "العربية","en" to "English","tr" to "Türkçe")){saveLocal(SK.LANGUAGE,it)}
    }
    if(page!!.title=="الخصوصية والأمان"){
-    PickSetting("آخر ظهور",store.str(SK.VIS_LAST_SEEN,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){store.put(SK.VIS_LAST_SEEN,it)}
-    PickSetting("من يضيفك للمجموعات",store.str(SK.WHO_ADD_GROUPS,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){store.put(SK.WHO_ADD_GROUPS,it)}
-    PickSetting("من يراسلك أولاً",store.str(SK.WHO_MESSAGE,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){store.put(SK.WHO_MESSAGE,it)}
+    PickSetting("آخر ظهور",store.str(SK.VIS_LAST_SEEN,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){saveLocal(SK.VIS_LAST_SEEN,it)}
+    PickSetting("من يضيفك للمجموعات",store.str(SK.WHO_ADD_GROUPS,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){saveLocal(SK.WHO_ADD_GROUPS,it)}
+    PickSetting("من يراسلك أولاً",store.str(SK.WHO_MESSAGE,"everyone"),listOf("everyone" to "الجميع","contacts" to "جهات الاتصال","nobody" to "لا أحد")){saveLocal(SK.WHO_MESSAGE,it)}
    }
-   if(page!!.title=="المنشورات")PickSetting("خصوصية المنشور الافتراضية",store.str(SK.POST_PRIVACY,"public"),listOf("public" to "عام","followers" to "المتابعون","private" to "أنا فقط")){store.put(SK.POST_PRIVACY,it)}
-   if(page!!.title=="المحادثات")PickSetting("الرسائل المختفية",store.str(SK.DISAPPEAR,"off"),listOf("off" to "إيقاف","1d" to "يوم","7d" to "أسبوع","30d" to "شهر")){store.put(SK.DISAPPEAR,it)}
+   if(page!!.title=="المنشورات")PickSetting("خصوصية المنشور الافتراضية",store.str(SK.POST_PRIVACY,"public"),listOf("public" to "عام","followers" to "المتابعون","private" to "أنا فقط")){saveLocal(SK.POST_PRIVACY,it)}
+   if(page!!.title=="المحادثات")PickSetting("الرسائل المختفية",store.str(SK.DISAPPEAR,"off"),listOf("off" to "إيقاف","1d" to "يوم","7d" to "أسبوع","30d" to "شهر")){saveLocal(SK.DISAPPEAR,it)}
    if(page!!.title=="البيانات والتخزين"){
-    PickSetting("تحميل Wi-Fi",store.str(SK.DL_WIFI,"all"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){store.put(SK.DL_WIFI,it)}
-    PickSetting("تحميل بيانات الهاتف",store.str(SK.DL_MOBILE,"images"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){store.put(SK.DL_MOBILE,it)}
+    PickSetting("تحميل Wi-Fi",store.str(SK.DL_WIFI,"all"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){saveLocal(SK.DL_WIFI,it)}
+    PickSetting("تحميل بيانات الهاتف",store.str(SK.DL_MOBILE,"images"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){saveLocal(SK.DL_MOBILE,it)}
    }
    Button(onClick={runTask{saveCloudSettings(ctx,store)}},modifier=Modifier.fillMaxWidth().padding(top=15.dp)){Text("حفظ ومزامنة الإعدادات")}
   }
