@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE, SUPPORT }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -46,6 +46,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
+                HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
@@ -61,7 +62,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
                 HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { PublicUserProfileScreen(userId = it, onBack = { page = HomePage.CONTACTS }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
                 HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
@@ -75,7 +76,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             }
         }
         // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
-        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL) {
+        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL && page != HomePage.SUPPORT) {
             TelegramNavigation(
                 selected = when (page) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
