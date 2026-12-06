@@ -178,3 +178,48 @@ internal fun parseUsers(json: String): List<WaslUser> {
         arr.optJSONObject(i)?.let { WaslUser(it.optString("id"), it.optString("username"), it.optString("full_name"), it.optString("avatar_url").takeIf(String::isNotBlank)) }
     }
 }
+
+
+/** Authenticated REST request with one automatic access-token refresh. */
+internal fun apiRequestWithSessionRefresh(
+    context: Context,
+    path: String,
+    method: String = "GET",
+    body: JSONObject? = null,
+    prefer: String? = null
+): String {
+    val prefs = context.getSharedPreferences("wasl_session", 0)
+    var token = prefs.getString("access_token", null)?.takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("سجّل الدخول أولاً.")
+    repeat(2) { attempt ->
+        val connection = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12000
+            readTimeout = 16000
+            setRequestProperty("apikey", WASL_ANON)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            if (prefer != null) setRequestProperty("Prefer", prefer)
+        }
+        val (code, raw) = try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            readResponse(connection)
+        } finally { connection.disconnect() }
+        if (code in 200..299) return raw
+        if (code == 401 && attempt == 0) {
+            token = refreshWaslSession(context)
+        } else {
+            val detail = runCatching { JSONObject(raw) }.getOrNull()
+            val message = detail?.optString("message").orEmpty()
+                .ifBlank { detail?.optString("details").orEmpty() }
+                .ifBlank { detail?.optString("hint").orEmpty() }
+                .ifBlank { "تعذر تنفيذ الطلب ($code)." }
+            throw IllegalStateException(message)
+        }
+    }
+    throw IllegalStateException("تعذر إكمال الطلب.")
+}
