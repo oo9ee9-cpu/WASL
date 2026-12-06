@@ -142,7 +142,8 @@ private val SGROUPS=listOf(
     "support"->runTask{submitSupport(ctx,input.ifBlank{"طلب دعم"},input2);logAccountEvent(ctx,"support_ticket_created");"تم إرسال طلب الدعم."}
     "bug"->runTask{submitBug(ctx,input2.ifBlank{input});"تم إرسال بلاغ الخطأ."}
     "config"->runTask{config=loadConfig(ctx);"تم تحديث معلومات التطبيق."}
-    "export"->{clipboard.setText(AnnotatedString(store.exportJson().toString(2)));runTask{logAccountEvent(ctx,"settings_exported");"تم نسخ إعداداتك إلى الحافظة."}}\n     "verify"->runTask{require(input.isNotBlank()&&input2.isNotBlank()){"أدخل الاسم وسبب التوثيق"};apiRequestWithSessionRefresh(ctx,"/rest/v1/verification_requests","POST",JSONObject().put("user_id",currentUserId(ctx)).put("full_name",input).put("reason",input2),"return=minimal");"تم إرسال طلب التوثيق للمراجعة."}
+    "export"->{clipboard.setText(AnnotatedString(store.exportJson().toString(2)));runTask{logAccountEvent(ctx,"settings_exported");"تم نسخ إعداداتك إلى الحافظة."}}
+     "verify"->runTask{require(input.isNotBlank()&&input2.isNotBlank()){"أدخل الاسم وسبب التوثيق"};apiRequestWithSessionRefresh(ctx,"/rest/v1/verification_requests","POST",JSONObject().put("user_id",currentUserId(ctx)).put("full_name",input).put("reason",input2),"return=minimal");"تم إرسال طلب التوثيق للمراجعة."}
     "clear_chats"->runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/clear_my_chats","POST",JSONObject());"تم مسح المحادثات."}
     "delete_account"->{if(input=="DELETE")runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/delete_my_account","POST",JSONObject());withContext(Dispatchers.Main){onSignOut()};"تم حذف الحساب."}else info="اكتب DELETE لتأكيد حذف الحساب."}
    }
