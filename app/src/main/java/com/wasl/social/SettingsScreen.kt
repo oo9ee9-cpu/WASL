@@ -141,7 +141,7 @@ private val SGROUPS=listOf(
     "clear_chats"->runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/clear_my_chats","POST",JSONObject());"تم مسح المحادثات."}
     "delete_account"->{if(input=="DELETE")runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/delete_my_account","POST",JSONObject());withContext(Dispatchers.Main){onSignOut()};"تم حذف الحساب."}else info="اكتب DELETE لتأكيد حذف الحساب."}
    }
-  }){Text("تنفيذ")},
+  }) { Text("تنفيذ") }},
   dismissButton={TextButton(onClick={showAction=""}){Text("إغلاق")}}
  )
  info?.let{AlertDialog(onDismissRequest={info=null},confirmButton={TextButton(onClick={info=null}){Text("حسناً")}},text={Text(it)})}
