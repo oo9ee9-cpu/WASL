@@ -335,5 +335,8 @@ private fun uploadWaslAvatar(context: Context, userId: String, uri: Uri): String
             error("تعذر رفع الصورة ($code): $detail")
         }
     } finally { connection.disconnect() }
-    return "$WASL_URL/storage/v1/object/public/avatars/$path"
+    val publicUrl = "$WASL_URL/storage/v1/object/public/avatars/$path"
+    apiRequestWithSessionRefresh(context, "/rest/v1/profile_photos", "POST",
+        JSONObject().put("user_id", userId).put("url", publicUrl).put("path", path), "return=minimal")
+    return publicUrl
 }
