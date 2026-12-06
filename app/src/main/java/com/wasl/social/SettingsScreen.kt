@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +53,7 @@ private val SGROUPS=listOf(
  val ctx=LocalContext.current
  val store=LocalSettings.current
  val c=LocalAppColors.current
+ val clipboard=LocalClipboardManager.current
  val scope=rememberCoroutineScope()
  var page by remember{mutableStateOf<SG?>(null)}
  var info by remember{mutableStateOf<String?>(null)}
@@ -81,7 +84,7 @@ private val SGROUPS=listOf(
    Card(colors=CardDefaults.cardColors(containerColor=c.card),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("إعدادات الحساب",color=c.sub);Text("تحكّم كامل بتجربتك في WASL",color=c.text,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("تُحفظ الإعدادات على الجهاز ويمكن مزامنتها مع حسابك.",color=c.sub,fontSize=12.sp)}}
    Spacer(Modifier.height(12.dp))
    SGROUPS.forEach{g->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(15.dp)).clickable{page=g}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(g.icon,null,tint=c.accent,modifier=Modifier.size(27.dp));Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text(g.title,color=c.text,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Text(g.sub,color=c.sub,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
-   listOf("الأجهزة النشطة" to "devices","سجل نشاط الحساب" to "activity","المستخدمون المحظورون" to "blocked","طلبات الميزات والتصويت" to "features","الدعم الفني" to "support","الإبلاغ عن خطأ" to "bug","إعدادات التطبيق والتحديثات" to "config","تصدير الإعدادات" to "export","مسح كل المحادثات" to "clear_chats","حذف الحساب نهائياً" to "delete_account","حول WASL" to "about").forEach{(label,id)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{showAction=id;input="";input2=""}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=if(id=="delete_account")c.danger else c.text,modifier=Modifier.weight(1f));Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
+   listOf("الأجهزة النشطة" to "devices","سجل نشاط الحساب" to "activity","المستخدمون المحظورون" to "blocked","طلبات الميزات والتصويت" to "features","الدعم الفني" to "support","الإبلاغ عن خطأ" to "bug","إعدادات التطبيق والتحديثات" to "config","تصدير الإعدادات" to "export","طلب التوثيق" to "verify","مسح كل المحادثات" to "clear_chats","حذف الحساب نهائياً" to "delete_account","حول WASL" to "about").forEach{(label,id)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{showAction=id;input="";input2=""}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=if(id=="delete_account")c.danger else c.text,modifier=Modifier.weight(1f));Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
    OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth().padding(top=10.dp)){Text("تسجيل الخروج",color=c.accent)}
   }else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=15.dp)){
    page!!.keys.forEach{(label,key,def)->
@@ -112,7 +115,7 @@ private val SGROUPS=listOf(
  }
  if(showAction.isNotBlank())AlertDialog(
   onDismissRequest={showAction=""},
-  title={Text(when(showAction){"devices"->"الأجهزة النشطة";"activity"->"سجل نشاط الحساب";"blocked"->"المستخدمون المحظورون";"features"->"طلبات الميزات";"support"->"الدعم الفني";"bug"->"الإبلاغ عن خطأ";"config"->"إعدادات التطبيق";"export"->"تصدير الإعدادات";"clear_chats"->"مسح المحادثات";"delete_account"->"حذف الحساب";else->"حول WASL"})},
+  title={Text(when(showAction){"devices"->"الأجهزة النشطة";"activity"->"سجل نشاط الحساب";"blocked"->"المستخدمون المحظورون";"features"->"طلبات الميزات";"support"->"الدعم الفني";"bug"->"الإبلاغ عن خطأ";"config"->"إعدادات التطبيق";"export"->"تصدير الإعدادات";"verify"->"طلب توثيق الحساب";"clear_chats"->"مسح المحادثات";"delete_account"->"حذف الحساب";else->"حول WASL"})},
   text={
    when(showAction){
     "devices"->Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){Text("الأجهزة التي سجلت دخولاً إلى حسابك.",fontSize=12.sp);devices.forEach{d->Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(d.optString("device_name"),fontWeight=FontWeight.Bold);Text(if(d.optBoolean("revoked"))"ملغى" else "نشط",fontSize=11.sp,color=c.sub)};if(!d.optBoolean("revoked"))TextButton(onClick={val id=d.optString("id");runTask{revokeDevice(ctx,id);devices=loadDevices(ctx);"تم إلغاء الجلسة المحددة."}}){Text("إلغاء")}}}}
@@ -121,9 +124,9 @@ private val SGROUPS=listOf(
     "features"->Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("عنوان اقتراح الميزة",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=6.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("التفاصيل (اختياري)",color=c.sub);inner()});TextButton(onClick={runTask{createFeature(ctx,input,input2);features=loadFeatures(ctx);"تم إرسال اقتراحك."}}){Text("إرسال اقتراح")};features.forEach{v->Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(v.optString("title"),fontWeight=FontWeight.Bold);Text(v.optString("details"),fontSize=11.sp,color=c.sub)};Text(v.optInt("votes_count").toString());TextButton(onClick={runTask{voteFeature(ctx,v.optString("id"));features=loadFeatures(ctx);"تم تسجيل تصويتك."}}){Text("صوّت")}}}}
     "support","bug"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text(if(showAction=="bug")"وصف المشكلة" else "عنوان الطلب",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("اكتب التفاصيل...",color=c.sub);inner()})}
     "config"->Column{Text("آخر إصدار: "+(config?.optString("latest_version_name")?:"غير معروف"));Text(config?.optString("changelog")?:"لا توجد ملاحظات إصدار.");Text(config?.optString("download_url")?:"")}
-    "export"->Text("نسخ إعداداتك إلى سجل الحساب بصيغة JSON.")
+    "export"->Text("نسخ جميع إعداداتك المحلية غير السرية إلى الحافظة بصيغة JSON.")\n    "verify"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("الاسم الكامل",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("سبب طلب التوثيق",color=c.sub);inner()})}
     "clear_chats"->Text("سيتم حذف الرسائل التي تخص حسابك من جدول الرسائل نهائياً.")
-    "delete_account"->Text("هذا الإجراء نهائي ويحذف حسابك والبيانات المرتبطة به. اكتب DELETE للتأكيد.")
+    "delete_account"->Column{Text("هذا الإجراء نهائي ويحذف حسابك والبيانات المرتبطة به. اكتب DELETE للتأكيد.");BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("DELETE",color=c.sub);inner()})}
     else->Text("WASL — تواصل ومشاركة.")
    }
   },
@@ -137,7 +140,7 @@ private val SGROUPS=listOf(
     "support"->runTask{submitSupport(ctx,input.ifBlank{"طلب دعم"},input2);logAccountEvent(ctx,"support_ticket_created");"تم إرسال طلب الدعم."}
     "bug"->runTask{submitBug(ctx,input2.ifBlank{input});"تم إرسال بلاغ الخطأ."}
     "config"->runTask{config=loadConfig(ctx);"تم تحديث معلومات التطبيق."}
-    "export"->{runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/account_activity","POST",JSONObject().put("user_id",currentUserId(ctx)).put("event","settings_exported").put("device",Build.MODEL));"تم تسجيل طلب التصدير. يمكنك مزامنة إعداداتك من داخل الأقسام."}}
+    "export"->{clipboard.setText(AnnotatedString(store.exportJson().toString(2)));runTask{logAccountEvent(ctx,"settings_exported");"تم نسخ إعداداتك إلى الحافظة."}}\n     "verify"->runTask{require(input.isNotBlank()&&input2.isNotBlank()){"أدخل الاسم وسبب التوثيق"};apiRequestWithSessionRefresh(ctx,"/rest/v1/verification_requests","POST",JSONObject().put("user_id",currentUserId(ctx)).put("full_name",input).put("reason",input2),"return=minimal");"تم إرسال طلب التوثيق للمراجعة."}
     "clear_chats"->runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/clear_my_chats","POST",JSONObject());"تم مسح المحادثات."}
     "delete_account"->{if(input=="DELETE")runTask{apiRequestWithSessionRefresh(ctx,"/rest/v1/rpc/delete_my_account","POST",JSONObject());withContext(Dispatchers.Main){onSignOut()};"تم حذف الحساب."}else info="اكتب DELETE لتأكيد حذف الحساب."}
    }
