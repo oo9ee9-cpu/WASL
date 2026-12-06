@@ -1,6 +1,7 @@
 package com.wasl.social
 
 import android.os.Bundle
+import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -138,8 +139,24 @@ private fun WaslApp() {
     var authenticated by remember {
         mutableStateOf(context.getSharedPreferences("wasl_session", 0).getString("access_token", null).isNullOrBlank().not())
     }
-    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Color(0xFF29294F), primary = Violet)) {
-        ProvideAppSettings(settings, content = {
+    ProvideAppSettings(settings, content = {
+        val palette = LocalAppColors.current
+        SideEffect {
+            val window = (context as? Activity)?.window
+            if (settings.bool(SK.SCREEN_SECURE)) {
+                window?.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+        val scheme = if (palette.dark) darkColorScheme(
+            background = palette.bg, surface = palette.card, primary = palette.accent,
+            onBackground = palette.text, onSurface = palette.text, secondary = palette.sub
+        ) else lightColorScheme(
+            background = palette.bg, surface = palette.card, primary = palette.accent,
+            onBackground = palette.text, onSurface = palette.text, secondary = palette.sub
+        )
+        MaterialTheme(colorScheme = scheme) {
             if (authenticated) {
                 HomeScreen(onSignOut = {
                     context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
@@ -148,8 +165,8 @@ private fun WaslApp() {
             } else {
                 AuthScreen(onAuthenticated = { authenticated = true })
             }
-        })
-    }
+        }
+    })
 }
 
 @Composable
