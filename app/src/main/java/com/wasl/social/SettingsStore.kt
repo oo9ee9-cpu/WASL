@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,8 @@ val LocalAppColors = staticCompositionLocalOf {
 @Composable
 fun ProvideAppSettings(store: SettingsStore, content: @Composable () -> Unit) {
     val tick by store.tick.collectAsState()
-    val dark = store.str(SK.THEME_MODE, "dark") != "light"
+    val mode = store.str(SK.THEME_MODE, "dark")
+    val dark = when (mode) { "light" -> false; "system" -> isSystemInDarkTheme(); else -> true }
     val colors = remember(tick, dark) {
         val bg = if (dark) Color(0xFF101923) else Color(0xFFF4F6FA)
         val card = if (dark) Color(0xFF1E2A36) else Color.White
