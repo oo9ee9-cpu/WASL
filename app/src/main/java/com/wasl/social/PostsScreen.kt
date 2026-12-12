@@ -161,80 +161,9 @@ private fun copyPost(ctx:Context,id:String){(ctx.getSystemService(Context.CLIPBO
 
 @Composable
 internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((WaslUser)->Unit)?=null) {
- val ctx=LocalContext.current
- var name by remember(userId){mutableStateOf("")}
- var username by remember(userId){mutableStateOf("")}
- var bio by remember(userId){mutableStateOf("")}
- var avatar by remember(userId){mutableStateOf<String?>(null)}
- var publicId by remember(userId){mutableStateOf("")}
- var verified by remember(userId){mutableStateOf(false)}
- var posts by remember(userId){mutableIntStateOf(0)}
- var followers by remember(userId){mutableIntStateOf(0)}
- var following by remember(userId){mutableIntStateOf(0)}
- var loading by remember(userId){mutableStateOf(true)}
- var error by remember(userId){mutableStateOf<String?>(null)}
- LaunchedEffect(userId) {
-  try { withContext(Dispatchers.IO) {
-   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,public_id,full_name,username,bio,avatar_url,is_verified,posts_count,followers_count,following_count&id=eq."+userId+"&limit=1"))
-   val row=rows.optJSONObject(0)?:throw IllegalStateException("لم يتم العثور على المستخدم")
-   name=row.optString("full_name");username=row.optString("username");bio=row.optString("bio")
-   avatar=row.optString("avatar_url").takeIf{it.isNotBlank() && it!="null"}
-   publicId=row.optString("public_id");verified=row.optBoolean("is_verified")
-   posts=row.optInt("posts_count");followers=row.optInt("followers_count");following=row.optInt("following_count")
-  }} catch(e:Exception){error=e.message} finally{loading=false}
- }
- Column(Modifier.fillMaxSize().background(Color(0xFF0D1724)).statusBarsPadding()) {
-  Row(Modifier.fillMaxWidth().background(Color(0xFF1B2B3D)).padding(horizontal=8.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
-   Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=Color.White,modifier=Modifier.clickable(onClick=onBack))
-   Spacer(Modifier.width(13.dp));Text("الملف الشخصي",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
-  }
-  when {
-   loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Color(0xFF35A9E8))}
-   error!=null -> Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(error.orEmpty(),color=Color(0xFFFF9292));TextButton(onClick=onBack){Text("رجوع")}}
-   else -> androidx.compose.foundation.lazy.LazyColumn(
-    Modifier.fillMaxSize(),
-    contentPadding=PaddingValues(horizontal=18.dp,vertical=20.dp),
-    horizontalAlignment=Alignment.CenterHorizontally
-   ){
-    item {
-     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF243F5A),Color(0xFF1B2B3D)))).padding(horizontal=18.dp,vertical=25.dp),horizontalAlignment=Alignment.CenterHorizontally){
-      Box(Modifier.size(126.dp).clip(CircleShape).background(Color(0xFF315675)),contentAlignment=Alignment.Center){
-       if(avatar!=null)AsyncImage(avatar,null,modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-       else Text(name.take(1).ifBlank{"?"},color=Color.White,fontSize=47.sp,fontWeight=FontWeight.Bold)
-      }
-      Spacer(Modifier.height(15.dp))
-      Row(verticalAlignment=Alignment.CenterVertically){
-       Text(name.ifBlank{username},color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
-       if(verified){Spacer(Modifier.width(6.dp));Icon(Icons.Default.Verified,null,tint=Color(0xFF35A9E8),modifier=Modifier.size(22.dp))}
-      }
-      Text("@$username",color=Color(0xFF35A9E8),fontSize=15.sp)
-      if(bio.isNotBlank())Text(bio,color=Color(0xFFD4DFEA),fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.padding(top=13.dp))
-      Spacer(Modifier.height(19.dp))
-      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-       Column(horizontalAlignment=Alignment.CenterHorizontally){Text(posts.toString(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp);Text("منشور",color=Color(0xFF9AAABD),fontSize=11.sp)}
-       Column(horizontalAlignment=Alignment.CenterHorizontally){Text(followers.toString(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp);Text("متابع",color=Color(0xFF9AAABD),fontSize=11.sp)}
-       Column(horizontalAlignment=Alignment.CenterHorizontally){Text(following.toString(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp);Text("يتابع",color=Color(0xFF9AAABD),fontSize=11.sp)}
-      }
-     }
-     Spacer(Modifier.height(16.dp))
-     if(onMessage!=null)Button(onClick={onMessage(WaslUser(userId,username,name,avatar))},modifier=Modifier.fillMaxWidth().height(51.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF35A9E8))){
-      Icon(Icons.Default.Chat,null);Spacer(Modifier.width(8.dp));Text("مراسلة",fontWeight=FontWeight.Bold)
-     }
-     Spacer(Modifier.height(18.dp))
-     Text("المعلومات العامة",color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp,modifier=Modifier.fillMaxWidth())
-     Spacer(Modifier.height(8.dp))
-     PublicProfileInfoCard("اسم المستخدم","@$username")
-     PublicProfileInfoCard("الاسم","$name")
-     PublicProfileInfoCard("معرّف الحساب",publicId.ifBlank{"غير متاح"})
-     PublicProfileInfoCard("نوع الحساب",if(verified)"حساب موثّق" else "حساب شخصي")
-     Text("تظهر المعلومات العامة فقط. لا يتم عرض البريد الإلكتروني أو تاريخ الميلاد الخاص أو أي بيانات تسجيل دخول.",color=Color(0xFF9AAABD),fontSize=11.sp,lineHeight=18.sp,modifier=Modifier.fillMaxWidth().padding(top=12.dp))
-    }
-   }
-  }
- }
+    CosmicPublicUserProfileScreen(userId = userId, onBack = onBack, onMessage = onMessage)
 }
 
-@Composable
 private fun PublicProfileInfoCard(label:String,value:String){
  Column(Modifier.fillMaxWidth().padding(vertical=4.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1B2B3D)).padding(14.dp)){
   Text(label,color=Color(0xFF9AAABD),fontSize=11.sp);Spacer(Modifier.height(4.dp));Text(value,color=Color.White,fontSize=14.sp)
