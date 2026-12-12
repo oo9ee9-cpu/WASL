@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE, SUPPORT, WASLBOT, BOT_CHAT }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -37,15 +37,19 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
     var selectedUser by remember { mutableStateOf<WaslUser?>(null) }
     var selectedProfileId by remember { mutableStateOf<String?>(null) }
     var createdEntity by remember { mutableStateOf<WaslCreatedEntity?>(null) }
+    var selectedBot by remember { mutableStateOf<WaslBot?>(null) }
     fun showChats() { page = HomePage.CHATS }
     Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL })
+                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
-                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL })
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
+                HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
+                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
+                HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats) } ?: showChats()
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
@@ -61,7 +65,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
                 HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { PublicUserProfileScreen(userId = it, onBack = { page = HomePage.CONTACTS }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
                 HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
@@ -70,12 +74,13 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onOfficial = { page = HomePage.OFFICIAL },
                     onCreateChannel = { page = HomePage.CREATE_CHANNEL },
                     onCreateGroup = { page = HomePage.CREATE_GROUP },
-                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL },
+                    onOpenWaslBot = { page = HomePage.WASLBOT }
                 )
             }
         }
         // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
-        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL) {
+        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL && page != HomePage.SUPPORT && page != HomePage.BOT_CHAT && page != HomePage.WASLBOT) {
             TelegramNavigation(
                 selected = when (page) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
@@ -100,7 +105,8 @@ private fun TelegramConversationList(
     onOfficial: () -> Unit,
     onCreateChannel: () -> Unit,
     onCreateGroup: () -> Unit,
-    onOpenEntity: (WaslCreatedEntity) -> Unit
+    onOpenEntity: (WaslCreatedEntity) -> Unit,
+    onOpenWaslBot: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
@@ -126,6 +132,7 @@ private fun TelegramConversationList(
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuExpanded = false; onSearch() })
+                    DropdownMenuItem(text = { Text("WASLBOT • صانع البوتات") }, leadingIcon = { Icon(Icons.Default.SmartToy, null) }, onClick = { menuExpanded = false; onOpenWaslBot() })
                     DropdownMenuItem(text = { Text("الرسائل المحفوظة") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { menuExpanded = false; onSaved() })
                     DropdownMenuItem(text = { Text("جهات الاتصال") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menuExpanded = false; onContacts() })
                     DropdownMenuItem(text = { Text("إنشاء قناة") }, leadingIcon = { Icon(Icons.Default.Campaign, null) }, onClick = { menuExpanded = false; onCreateChannel() })
@@ -188,6 +195,10 @@ private fun TelegramConversationList(
             items(groupRows, key = { "group-" + it.id }) { entity ->
                 TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { onOpenEntity(entity) })
             }
+            item {
+                TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
+            }
+            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
                 TelegramConversationRow("الرسائل المحفوظة", "مساحتك الخاصة لحفظ الرسائل والصور والملفات", "", saved = true, onClick = onSaved)
             }
