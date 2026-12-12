@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE, SUPPORT, WASLBOT, BOT_CHAT }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -42,14 +42,15 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
+                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
-                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
                 HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
-                HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats) } ?: showChats()
+                HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = ::showChats, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
+                HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
                 HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
@@ -76,12 +77,13 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onCreateGroup = { page = HomePage.CREATE_GROUP },
                     onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL },
                     onOpenWaslBot = { page = HomePage.WASLBOT },
+                    onOpenBot = { selectedBot = it; page = HomePage.BOT_PROFILE },
                     onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }
                 )
             }
         }
         // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
-        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL && page != HomePage.SUPPORT && page != HomePage.BOT_CHAT && page != HomePage.WASLBOT) {
+        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL && page != HomePage.SUPPORT && page != HomePage.BOT_CHAT && page != HomePage.BOT_PROFILE && page != HomePage.WASLBOT) {
             TelegramNavigation(
                 selected = when (page) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
@@ -108,6 +110,7 @@ private fun TelegramConversationList(
     onCreateGroup: () -> Unit,
     onOpenEntity: (WaslCreatedEntity) -> Unit,
     onOpenWaslBot: () -> Unit,
+    onOpenBot: (WaslBot) -> Unit,
     onOpenUser: (WaslUser) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -178,6 +181,17 @@ private fun TelegramConversationList(
             }
         }
 
+        var ownedBots by remember { mutableStateOf<List<WaslBot>>(emptyList()) }
+        LaunchedEffect(currentUserId) {
+            suspend fun loadBots() {
+                if (currentUserId.isBlank() || !isWaslNetworkAvailable(context)) return
+                runCatching { withContext(Dispatchers.IO) { parseWaslBots(botRequest(context, "list").toString()) } }
+                    .onSuccess { ownedBots = it }
+            }
+            loadBots()
+            while (true) { kotlinx.coroutines.delay(7000); loadBots() }
+        }
+
         var channelRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         var groupRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         LaunchedEffect(Unit) {
@@ -236,6 +250,9 @@ private fun TelegramConversationList(
             }
             item {
                 TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
+            }
+            items(ownedBots, key = { "owned-bot-" + it.id }) { bot ->
+                TelegramConversationRow(bot.name, "@${it.username} • بوت", "", verified = bot.isVerified, onClick = { onOpenBot(bot) })
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
