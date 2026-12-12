@@ -252,7 +252,7 @@ private fun TelegramConversationList(
                 TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
             }
             items(ownedBots, key = { "owned-bot-" + it.id }) { bot ->
-                TelegramConversationRow(bot.name, "@${it.username} • بوت", "", verified = bot.isVerified, onClick = { onOpenBot(bot) })
+                TelegramConversationRow(bot.name, "@${bot.username} • بوت", "", verified = bot.isVerified, onClick = { onOpenBot(bot) })
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
