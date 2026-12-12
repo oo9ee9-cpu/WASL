@@ -80,7 +80,7 @@ internal data class WaslBot(
 
 internal fun parseWaslBots(raw: String): List<WaslBot> {
     val array = JSONObject(raw).optJSONArray("bots") ?: JSONArray()
-    return (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let(WaslBot::from) }
+    return (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { WaslBot.from(it) } }
 }
 
 internal fun botRequest(context: Context, action: String, values: JSONObject = JSONObject()): JSONObject {
@@ -268,7 +268,7 @@ internal fun WaslBotFatherScreen(
                     "/setphoto @username — تغيير الصورة\n" +
                     "/setlink @username — تغيير الرابط\n" +
                     "/token @username — إصدار رمز جديد وإبطال القديم\n\n" +
-                    "أسماء المستخدمين يجب أن تنتهي بـ bot. رمز البوت سري؛ لا تشاركه مع أي شخص."
+                    "أسماء المستخدمين يجب أن تنتهي بـ bot. رمز البوت سري؛ لا تشاركه مع أي شخص.\\n\\nواجهة المطورين: POST https://wvkyalwjjepquhvxfdka.supabase.co/functions/v1/wasl-bots\\nمع الرمز في Authorization: Bearer TOKEN. الأوامر المدعومة: getMe و getUpdates و sendMessage."
                 ))
             }
             command == "/createbot" || command == "fehbot/" || command == "/newbot" -> {
