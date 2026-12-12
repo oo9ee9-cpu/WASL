@@ -3,6 +3,7 @@ package com.wasl.social
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,6 +48,8 @@ fun SupportChatScreen(onBack:()->Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var sentNotice by remember { mutableStateOf(false) }
     var noticeDate by remember { mutableStateOf("") }
+    var showCompanyProfile by remember { mutableStateOf(false) }
+    if (showCompanyProfile) { PublicCompanyProfileScreen(onBack = { showCompanyProfile = false }, onMessage = { showCompanyProfile = false }); return }
     val listState= androidx.compose.foundation.lazy.rememberLazyListState()
 
     fun refresh() {
@@ -70,7 +73,7 @@ fun SupportChatScreen(onBack:()->Unit) {
 
     Column(Modifier.fillMaxSize().background(bg)) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF202F3D)).statusBarsPadding().padding(horizontal=8.dp, vertical=10.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF202F3D)).statusBarsPadding().clickable { showCompanyProfile = true }.padding(horizontal=8.dp, vertical=10.dp),
             verticalAlignment=Alignment.CenterVertically
         ) {
             IconButton(onClick=onBack){ Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=Color.White) }
