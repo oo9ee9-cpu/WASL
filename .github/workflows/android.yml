@@ -1,9 +1,9 @@
 name: WASL Android CI
 on:
   push:
-    branches: [ "main", "feature/offline-first-sync" ]
+    branches: [ "main", "feature/offline-first-sync", "feature/cosmic-user-profile" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "feature/unified-public-profiles" ]
   workflow_dispatch:
 permissions:
   contents: read
