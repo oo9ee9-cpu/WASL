@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +50,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
-                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
+                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_PROFILE })
                 HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = ::showChats, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
                 HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
@@ -252,7 +254,7 @@ private fun TelegramConversationList(
                 TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
             }
             items(ownedBots, key = { "owned-bot-" + it.id }) { bot ->
-                TelegramConversationRow(bot.name, "@${bot.username} • بوت", "", verified = bot.isVerified, onClick = { onOpenBot(bot) })
+                TelegramConversationRow(bot.name, "@${bot.username} • بوت", "", verified = bot.isVerified, avatarUrl = bot.avatarUrl, avatarLetter = bot.name.take(1), onClick = { onOpenBot(bot) })
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
@@ -275,12 +277,13 @@ private fun TelegramConversationList(
 @Composable
 private fun TelegramConversationRow(
     title: String, subtitle: String, time: String,
-    saved: Boolean = false, verified: Boolean = false, onClick: () -> Unit
+    saved: Boolean = false, verified: Boolean = false, avatarUrl: String? = null, avatarLetter: String? = null, onClick: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
             if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(28.dp))
-            else Text("W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            else if (!avatarUrl.isNullOrBlank()) AsyncImage(model = avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(avatarLetter?.takeIf { it.isNotBlank() } ?: "W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
