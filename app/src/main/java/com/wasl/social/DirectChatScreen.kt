@@ -75,7 +75,8 @@ private fun formatMessageTime(value: String): String {
 @Composable
 fun DirectChatScreen(
     user: WaslUser,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    profileContent: (@Composable (onBack: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -149,7 +150,8 @@ fun DirectChatScreen(
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         if (showProfileScreen) {
-            ChatProfileScreen(user = user, onBack = { showProfileScreen = false })
+            if (profileContent != null) profileContent { showProfileScreen = false }
+            else ChatProfileScreen(user = user, onBack = { showProfileScreen = false })
         } else {
             Column(
                 Modifier.fillMaxSize().background(BgColor)
