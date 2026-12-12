@@ -124,7 +124,7 @@ internal fun UserSearchScreen(
                 }
                 if (users.isNotEmpty()) item { Text("الأشخاص", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold) }
                 items(users, key = { "user-" + it.id }) { user ->
-                    SearchResultRow(user.fullName.ifBlank { user.username }, "@${user.username}", onClick = { onOpenUser(user) })
+                    SearchResultRow(user.fullName.ifBlank { user.username }, "@${user.username}", avatarUrl = user.avatarUrl, onClick = { onOpenUser(user) })
                 }
                 if (entities.isNotEmpty()) item { Text("القنوات والمجموعات", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
                 items(entities, key = { it.entity.kind.name + "-" + it.entity.id }) { item ->
