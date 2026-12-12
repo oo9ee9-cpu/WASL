@@ -53,8 +53,8 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_PROFILE })
                 HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = ::showChats, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
                 HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
-                HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
-                HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
+                HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
                 HomePage.ENTITY_PROFILE -> createdEntity?.let { entity -> PublicEntityProfileScreen(entity, onBack = ::showChats, onOpenContent = { page = HomePage.ENTITY_DETAIL }) } ?: showChats()
                 HomePage.COMPANY_PROFILE -> PublicCompanyProfileScreen(onBack = ::showChats, onMessage = { page = HomePage.OFFICIAL })
                 HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
@@ -269,10 +269,10 @@ private fun TelegramConversationList(
                 HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
             }
             items(channelRows, key = { "channel-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { onOpenEntity(entity) })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", avatarUrl = entity.avatarUrl, avatarLetter = entity.title.take(1), onClick = { onOpenEntity(entity) })
             }
             items(groupRows, key = { "group-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { onOpenEntity(entity) })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", avatarUrl = entity.avatarUrl, avatarLetter = entity.title.take(1), onClick = { onOpenEntity(entity) })
             }
             item {
                 TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
