@@ -117,7 +117,7 @@ internal fun WaslBotFatherScreen(
                 val row = array.optJSONObject(i) ?: continue
                 val bot = row.optJSONObject("bot")?.let { WaslBot.from(it) }
                 val botsArray = row.optJSONArray("bots") ?: JSONArray()
-                val botList = (0 until botsArray.length()).mapNotNull { j -> botsArray.optJSONObject(j)?.let(WaslBot::from) }
+                val botList = (0 until botsArray.length()).mapNotNull { j -> botsArray.optJSONObject(j)?.let { WaslBot.from(it) } }
                 messages.add(BotFatherMessage(row.optString("text"), row.optBoolean("from_user"), null, bot, botList))
             }
         }
