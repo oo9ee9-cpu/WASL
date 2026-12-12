@@ -82,12 +82,15 @@ internal fun CosmicPublicUserProfileScreen(
             publicId = row.optString("public_id")
             verified = row.optBoolean("is_verified")
             posts = row.optInt("posts_count")
-            followers = row.optInt("followers_count")
-            followingCount = row.optInt("following_count")
+            // Read actual relationships so displayed counts never depend on stale profile counters.
+            val followerRows = JSONArray(apiGetWithSessionRefresh(ctx,
+                "/rest/v1/follows?select=follower_id&following_id=eq.$userId"))
+            val followingRows = JSONArray(apiGetWithSessionRefresh(ctx,
+                "/rest/v1/follows?select=following_id&follower_id=eq.$userId"))
+            followers = followerRows.length()
+            followingCount = followingRows.length()
             isFollowing = if (myId.isBlank() || myId == userId) false else {
-                val f = JSONArray(apiGetWithSessionRefresh(ctx,
-                    "/rest/v1/user_follows?select=follower_id&follower_id=eq.$myId&following_id=eq.$userId&limit=1"))
-                f.length() > 0
+                (0 until followerRows.length()).any { followerRows.optJSONObject(it)?.optString("follower_id") == myId }
             }
         }
     }
@@ -106,10 +109,10 @@ internal fun CosmicPublicUserProfileScreen(
             try {
                 withContext(Dispatchers.IO) {
                     if (target) {
-                        apiPostWithSessionRefresh(ctx, "/rest/v1/user_follows",
+                        apiPostWithSessionRefresh(ctx, "/rest/v1/follows",
                             JSONObject().put("follower_id", myId).put("following_id", userId))
                     } else {
-                        apiRequest(ctx, "/rest/v1/user_follows?follower_id=eq.$myId&following_id=eq.$userId", "DELETE")
+                        apiRequest(ctx, "/rest/v1/follows?follower_id=eq.$myId&following_id=eq.$userId", "DELETE")
                     }
                 }
                 isFollowing = target
