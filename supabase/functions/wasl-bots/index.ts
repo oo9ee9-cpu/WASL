@@ -77,6 +77,10 @@ Deno.serve(async (req: Request) => {
       const chatId = String(body.chat_id ?? "");
       const text = String(body.text ?? "").trim();
       if (!chatId || !text || text.length > 10000) return fail("chat_id و text مطلوبان.");
+      const { data: initiated, error: initiatedError } = await admin.from("wasl_bot_messages")
+        .select("id").eq("bot_id", bot.id).eq("user_id", chatId).eq("sender_type", "user").limit(1).maybeSingle();
+      if (initiatedError) throw initiatedError;
+      if (!initiated) return fail("لا يمكن للبوت مراسلة هذا المستخدم قبل أن يبدأ المستخدم المحادثة.", 403);
       const { data, error } = await admin.from("wasl_bot_messages").insert({
         bot_id: bot.id, user_id: chatId, sender_type: "bot", body: text
       }).select("id,bot_id,user_id,sender_type,body,created_at").single();
