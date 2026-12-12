@@ -160,29 +160,12 @@ private fun copyPost(ctx:Context,id:String){(ctx.getSystemService(Context.CLIPBO
 
 
 @Composable
-internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit) {
- val ctx=LocalContext.current
- var name by remember{mutableStateOf("")};var username by remember{mutableStateOf("")}
- var bio by remember{mutableStateOf("")};var avatar by remember{mutableStateOf<String?>(null)}
- var loading by remember{mutableStateOf(true)};var error by remember{mutableStateOf<String?>(null)}
- LaunchedEffect(userId) {
-  try { withContext(Dispatchers.IO) {
-   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,full_name,username,bio,avatar_url&id=eq."+userId+"&limit=1"))
-   val row=rows.optJSONObject(0)?:throw IllegalStateException("لم يتم العثور على المستخدم")
-   name=row.optString("full_name");username=row.optString("username");bio=row.optString("bio");avatar=row.optString("avatar_url").takeIf{it.isNotBlank()}
-  }} catch(e:Exception){error=e.message} finally{loading=false}
- }
- Column(Modifier.fillMaxSize().background(Color(0xFF0A101D)).statusBarsPadding().padding(18.dp)) {
-  Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=Color.White,modifier=Modifier.clickable(onClick=onBack));Spacer(Modifier.width(14.dp));Text("الملف الشخصي",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)}
-  if(loading)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-  else if(error!=null)Text(error.orEmpty(),color=Color.White,modifier=Modifier.padding(top=25.dp))
-  else Column(Modifier.fillMaxWidth().padding(top=35.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-   Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF344365)),contentAlignment=Alignment.Center) {
-    if(avatar!=null)AsyncImage(avatar,null,modifier=Modifier.fillMaxSize().clip(CircleShape)) else Text(name.take(1),color=Color.White,fontSize=35.sp)
-   }
-   Spacer(Modifier.height(15.dp));Text(name,color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-   Text("@"+username,color=Color(0xFF9C83F2),fontSize=16.sp)
-   if(bio.isNotBlank())Text(bio,color=Color(0xFFD3DCE4),modifier=Modifier.padding(top=15.dp))
-  }
+internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((WaslUser)->Unit)?=null) {
+    CosmicPublicUserProfileScreen(userId = userId, onBack = onBack, onMessage = onMessage)
+}
+
+private fun PublicProfileInfoCard(label:String,value:String){
+ Column(Modifier.fillMaxWidth().padding(vertical=4.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1B2B3D)).padding(14.dp)){
+  Text(label,color=Color(0xFF9AAABD),fontSize=11.sp);Spacer(Modifier.height(4.dp));Text(value,color=Color.White,fontSize=14.sp)
  }
 }

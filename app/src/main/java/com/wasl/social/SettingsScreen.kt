@@ -27,7 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,7 +39,7 @@ import java.util.UUID
 
 private data class SG(val title:String,val sub:String,val icon:ImageVector,val keys:List<Triple<String,String,Boolean>>)
 private val SGROUPS=listOf(
- SG("الخصوصية والأمان","حماية الحساب والظهور",Icons.Default.Security,listOf(Triple("قفل التطبيق","lock_enabled",false),Triple("منع لقطات الشاشة","screen_secure",false),Triple("إخفاء محتوى الإشعارات","hide_notif_content",false),Triple("إخفاء آخر ظهور","vis_last_seen",false),Triple("إخفاء الاتصال","vis_online",false),Triple("إخفاء مؤشر الكتابة","hide_typing",false),Triple("إخفاء القراءة","hide_read_receipts",false),Triple("معاينة الروابط","link_preview",true))),
+ SG("الخصوصية والأمان","حماية الحساب والظهور",Icons.Default.Security,listOf(Triple("قفل التطبيق","lock_enabled",false),Triple("منع لقطات الشاشة","screen_secure",false),Triple("إخفاء محتوى الإشعارات","hide_notif_content",false),Triple("إخفاء مؤشر الكتابة","hide_typing",false),Triple("إخفاء القراءة","hide_read_receipts",false),Triple("معاينة الروابط","link_preview",true))),
  SG("الحساب والأجهزة","الأجهزة النشطة وسجل الحساب",Icons.Default.ManageAccounts,listOf(Triple("مزامنة الإعدادات تلقائياً","settings_sync",true))),
  SG("المحادثات","الرسائل والترجمة",Icons.Default.Chat,listOf(Triple("الإرسال بزر Enter","enter_to_send",false),Triple("الترجمة","translate_enabled",false),Triple("تعديل الرسائل","edit_messages",true),Triple("الرسائل المجدولة","scheduled_enabled",false),Triple("الأرشفة التلقائية","auto_archive_keep_hidden",false))),
  SG("المنشورات","الخصوصية والتفاعل",Icons.Default.DynamicFeed,listOf(Triple("إخفاء أعداد الإعجابات","hide_like_counts",false),Triple("مراجعة الإشارات","tags_review",true),Triple("منع تنزيل الوسائط","block_media_download",false),Triple("أرشفة المنشورات","archive_old_posts",false))),
@@ -49,9 +53,12 @@ private val SGROUPS=listOf(
  SG("المتقدم والمطورون","الأداء والميزات التجريبية",Icons.Default.Tune,listOf(Triple("الميزات التجريبية","labs_enabled",false),Triple("وضع الأجهزة الضعيفة","low_ram",false),Triple("المتصفح الداخلي","in_app_browser",true)))
 )
 
-@Composable fun SettingsScreen(onBack:()->Unit,onSignOut:()->Unit){
+@Composable fun SettingsScreen(onBack:()->Unit,onSignOut:()->Unit,onOpenSupport:()->Unit){
  val ctx=LocalContext.current
  val store=LocalSettings.current
+ val settingsRevision by store.tick.collectAsState()
+ val settingsSyncMutex=remember { Mutex() }
+ var pendingSettingsSync by remember { mutableStateOf<Job?>(null) }
  val c=LocalAppColors.current
  val clipboard=LocalClipboardManager.current
  val scope=rememberCoroutineScope()
@@ -69,11 +76,43 @@ private val SGROUPS=listOf(
  var confirm by remember{mutableStateOf("")}
  var revision by remember{mutableIntStateOf(0)}
  fun runTask(task:suspend()->String){scope.launch{busy=true;info=try{task()}catch(e:Exception){e.message?: "حدث خطأ غير متوقع"};busy=false}}
- fun saveLocal(key:String,value:Any){store.put(key,value);if(store.bool("settings_sync",true))runTask{saveCloudSettings(ctx,store)}}
+ fun saveLocal(key:String,value:Any){
+  // Apply the change to device storage first. A failed or unavailable cloud
+  // request must never revert the switch the user just changed.
+  store.put(key,value)
+  val syncPrefs=ctx.getSharedPreferences("wasl_settings_sync",0)
+  syncPrefs.edit().putBoolean("pending",true).apply()
+  if(store.bool("settings_sync",true)){
+   pendingSettingsSync?.cancel()
+   pendingSettingsSync=scope.launch{
+    delay(450)
+    busy=true
+    try{
+     settingsSyncMutex.withLock{withContext(Dispatchers.IO){saveCloudSettings(ctx,store)}}
+     syncPrefs.edit().putBoolean("pending",false).apply()
+     info=null
+    }catch(e:Exception){
+     // Keep the local value and retry the cloud copy the next time settings opens
+     // or when the user explicitly presses Save & Sync.
+     info="تم حفظ الخيار على هذا الجهاز. تعذرت المزامنة الآن، وسيبقى الخيار محفوظاً محلياً حتى تتوفر الشبكة."
+    }finally{busy=false}
+   }
+  }
+ }
  LaunchedEffect(Unit){
   runCatching { withContext(Dispatchers.IO){registerCurrentDevice(ctx)} }
   runCatching { withContext(Dispatchers.IO){logAccountEvent(ctx,"opened_settings")} }
-  runCatching { withContext(Dispatchers.IO){loadCloudSettings(ctx,store)} }.onFailure{info=it.message}
+  val syncPrefs=ctx.getSharedPreferences("wasl_settings_sync",0)
+  if(syncPrefs.getBoolean("pending",false)){
+   if(store.bool("settings_sync",true)){
+    runCatching { settingsSyncMutex.withLock{withContext(Dispatchers.IO){saveCloudSettings(ctx,store)}} }
+     .onSuccess{syncPrefs.edit().putBoolean("pending",false).apply()}
+     .onFailure{info="إعداداتك محفوظة على الجهاز، وستتم إعادة مزامنتها عند توفر الاتصال."}
+   }
+  }else{
+   runCatching { withContext(Dispatchers.IO){loadCloudSettings(ctx,store)} }
+    .onFailure{ /* Local preferences remain available if cloud is offline. */ }
+  }
  }
  Column(Modifier.fillMaxSize().background(c.bg)){
   Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -85,7 +124,7 @@ private val SGROUPS=listOf(
    Card(colors=CardDefaults.cardColors(containerColor=c.card),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("إعدادات الحساب",color=c.sub);Text("تحكّم كامل بتجربتك في WASL",color=c.text,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("تُحفظ الإعدادات على الجهاز ويمكن مزامنتها مع حسابك.",color=c.sub,fontSize=12.sp)}}
    Spacer(Modifier.height(12.dp))
    SGROUPS.forEach{g->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(15.dp)).clickable{page=g}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(g.icon,null,tint=c.accent,modifier=Modifier.size(27.dp));Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text(g.title,color=c.text,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Text(g.sub,color=c.sub,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
-   listOf("الأجهزة النشطة" to "devices","سجل نشاط الحساب" to "activity","المستخدمون المحظورون" to "blocked","طلبات الميزات والتصويت" to "features","الدعم الفني" to "support","الإبلاغ عن خطأ" to "bug","إعدادات التطبيق والتحديثات" to "config","تصدير الإعدادات" to "export","طلب التوثيق" to "verify","مسح كل المحادثات" to "clear_chats","حذف الحساب نهائياً" to "delete_account","حول WASL" to "about").forEach{(label,id)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{showAction=id;input="";input2=""}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=if(id=="delete_account")c.danger else c.text,modifier=Modifier.weight(1f));Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
+   listOf("الأجهزة النشطة" to "devices","سجل نشاط الحساب" to "activity","المستخدمون المحظورون" to "blocked","طلبات الميزات والتصويت" to "features","الدعم الفني" to "support","الإبلاغ عن خطأ" to "bug","إعدادات التطبيق والتحديثات" to "config","تصدير الإعدادات" to "export","طلب التوثيق" to "verify","مسح كل المحادثات" to "clear_chats","حذف الحساب نهائياً" to "delete_account","حول WASL" to "about").forEach{(label,id)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{if(id=="support")onOpenSupport() else {showAction=id;input="";input2=""}}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=if(id=="delete_account")c.danger else c.text,modifier=Modifier.weight(1f));Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
    OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth().padding(top=10.dp)){Text("تسجيل الخروج",color=c.accent)}
   }else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=15.dp)){
    page!!.keys.forEach{(label,key,def)->
@@ -111,7 +150,7 @@ private val SGROUPS=listOf(
     PickSetting("تحميل Wi-Fi",store.str(SK.DL_WIFI,"all"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){saveLocal(SK.DL_WIFI,it)}
     PickSetting("تحميل بيانات الهاتف",store.str(SK.DL_MOBILE,"images"),listOf("all" to "الكل","images" to "الصور فقط","none" to "إيقاف")){saveLocal(SK.DL_MOBILE,it)}
    }
-   Button(onClick={runTask{saveCloudSettings(ctx,store)}},modifier=Modifier.fillMaxWidth().padding(top=15.dp)){Text("حفظ ومزامنة الإعدادات")}
+   Button(onClick={runTask{settingsSyncMutex.withLock{withContext(Dispatchers.IO){saveCloudSettings(ctx,store)}};ctx.getSharedPreferences("wasl_settings_sync",0).edit().putBoolean("pending",false).apply();"تم حفظ الإعدادات ومزامنتها مع حسابك."}},modifier=Modifier.fillMaxWidth().padding(top=15.dp)){Text("حفظ ومزامنة الإعدادات")}
   }
  }
  if(showAction.isNotBlank())AlertDialog(
@@ -119,11 +158,11 @@ private val SGROUPS=listOf(
   title={Text(when(showAction){"devices"->"الأجهزة النشطة";"activity"->"سجل نشاط الحساب";"blocked"->"المستخدمون المحظورون";"features"->"طلبات الميزات";"support"->"الدعم الفني";"bug"->"الإبلاغ عن خطأ";"config"->"إعدادات التطبيق";"export"->"تصدير الإعدادات";"verify"->"طلب توثيق الحساب";"clear_chats"->"مسح المحادثات";"delete_account"->"حذف الحساب";else->"حول WASL"})},
   text={
    when(showAction){
-    "devices"->Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){Text("الأجهزة التي سجلت دخولاً إلى حسابك.",fontSize=12.sp);devices.forEach{d->Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(d.optString("device_name"),fontWeight=FontWeight.Bold);Text(if(d.optBoolean("revoked"))"ملغى" else "نشط",fontSize=11.sp,color=c.sub)};if(!d.optBoolean("revoked"))TextButton(onClick={val id=d.optString("id");runTask{revokeDevice(ctx,id);devices=loadDevices(ctx);"تم إلغاء الجلسة المحددة."}}){Text("إلغاء")}}}}
+    "devices"->Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){Text("الأجهزة التي سجلت دخولاً إلى حسابك.",fontSize=12.sp);devices.forEach{d->val revoked=!d.isNull("revoked_at");Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(d.optString("device_name"),fontWeight=FontWeight.Bold);Text(if(revoked)"ملغى" else "نشط",fontSize=11.sp,color=c.sub)};if(!revoked)TextButton(onClick={val id=d.optString("id");runTask{revokeDevice(ctx,id);devices=loadDevices(ctx);"تم إلغاء الجلسة المحددة."}}){Text("إلغاء")}}}}
     "activity"->Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){if(activity.isEmpty())Text("لا يوجد نشاط مسجل.");activity.forEach{Text(it.optString("event")+" • "+it.optString("created_at"),fontSize=12.sp,color=c.text);HorizontalDivider()}}
     "blocked"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("معرّف المستخدم UUID",color=c.sub);inner()});TextButton(onClick={runTask{blockUser(ctx,input);blocked=loadBlocked(ctx);"تم حظر المستخدم."}}){Text("حظر المستخدم")};blocked.forEach{b->Row(verticalAlignment=Alignment.CenterVertically){Text(b.optString("blocked_id"),modifier=Modifier.weight(1f),fontSize=11.sp);TextButton(onClick={runTask{unblockUser(ctx,b.optString("blocked_id"));blocked=loadBlocked(ctx);"تم إلغاء الحظر."}}){Text("إلغاء")}}}}
     "features"->Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("عنوان اقتراح الميزة",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=6.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("التفاصيل (اختياري)",color=c.sub);inner()});TextButton(onClick={runTask{createFeature(ctx,input,input2);features=loadFeatures(ctx);"تم إرسال اقتراحك."}}){Text("إرسال اقتراح")};features.forEach{v->Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(v.optString("title"),fontWeight=FontWeight.Bold);Text(v.optString("details"),fontSize=11.sp,color=c.sub)};Text(v.optInt("votes_count").toString());TextButton(onClick={runTask{voteFeature(ctx,v.optString("id"));features=loadFeatures(ctx);"تم تسجيل تصويتك."}}){Text("صوّت")}}}}
-    "support","bug"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text(if(showAction=="bug")"وصف المشكلة" else "عنوان الطلب",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("اكتب التفاصيل...",color=c.sub);inner()})}
+    "bug"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text(if(showAction=="bug")"وصف المشكلة" else "عنوان الطلب",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("اكتب التفاصيل...",color=c.sub);inner()})}
     "config"->Column{Text("آخر إصدار: "+(config?.optString("latest_version_name")?:"غير معروف"));Text(config?.optString("changelog")?:"لا توجد ملاحظات إصدار.");Text(config?.optString("download_url")?:"")}
     "export"->Text("نسخ جميع إعداداتك المحلية غير السرية إلى الحافظة بصيغة JSON.")
     "verify"->Column{BasicTextField(value=input,onValueChange={input=it},modifier=Modifier.fillMaxWidth().background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input.isEmpty())Text("الاسم الكامل",color=c.sub);inner()});BasicTextField(value=input2,onValueChange={input2=it},modifier=Modifier.fillMaxWidth().padding(top=8.dp).background(c.bg,RoundedCornerShape(8.dp)).padding(10.dp),decorationBox={inner->if(input2.isEmpty())Text("سبب طلب التوثيق",color=c.sub);inner()})}
@@ -139,7 +178,6 @@ private val SGROUPS=listOf(
     "activity"->runTask{activity=loadActivity(ctx);"تم تحديث سجل النشاط."}
     "blocked"->{if(input.isBlank())runTask{blocked=loadBlocked(ctx);"تم تحميل قائمة الحظر."}}
     "features"->{if(input.isBlank())runTask{features=loadFeatures(ctx);"تم تحميل الاقتراحات."}}
-    "support"->runTask{submitSupport(ctx,input.ifBlank{"طلب دعم"},input2);logAccountEvent(ctx,"support_ticket_created");"تم إرسال طلب الدعم."}
     "bug"->runTask{submitBug(ctx,input2.ifBlank{input});"تم إرسال بلاغ الخطأ."}
     "config"->runTask{config=loadConfig(ctx);"تم تحديث معلومات التطبيق."}
     "export"->{clipboard.setText(AnnotatedString(store.exportJson().toString(2)));runTask{logAccountEvent(ctx,"settings_exported");"تم نسخ إعداداتك إلى الحافظة."}}
@@ -157,12 +195,12 @@ private val SGROUPS=listOf(
 
 private fun currentUserId(ctx:Context)=ctx.getSharedPreferences("wasl_session",0).getString("user_id",null)?:error("سجّل الدخول أولاً")
 private fun deviceId(ctx:Context):String{val p=ctx.getSharedPreferences("wasl_device",0);return p.getString("id",null)?:UUID.randomUUID().toString().also{p.edit().putString("id",it).apply()}}
-private fun registerCurrentDevice(ctx:Context){val id=currentUserId(ctx)+"_"+deviceId(ctx);val body=JSONObject().put("id",id).put("user_id",currentUserId(ctx)).put("device_name",Build.MANUFACTURER+" "+Build.MODEL).put("last_active",java.time.Instant.now().toString()).put("revoked",false);apiRequestWithSessionRefresh(ctx,"/rest/v1/user_devices?on_conflict=id","POST",body,"resolution=merge-duplicates,return=minimal")}
+private fun registerCurrentDevice(ctx:Context){val now=java.time.Instant.now().toString();val body=JSONObject().put("id",deviceId(ctx)).put("user_id",currentUserId(ctx)).put("device_name",Build.MANUFACTURER+" "+Build.MODEL).put("platform","android").put("last_seen_at",now);apiRequestWithSessionRefresh(ctx,"/rest/v1/user_devices?on_conflict=id","POST",body,"resolution=merge-duplicates,return=minimal")}
 private fun logAccountEvent(ctx:Context,event:String){apiRequestWithSessionRefresh(ctx,"/rest/v1/account_activity","POST",JSONObject().put("user_id",currentUserId(ctx)).put("event",event).put("device",Build.MODEL),"return=minimal")}
-private fun loadCloudSettings(ctx:Context,store:SettingsStore){val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/user_settings?select=data&user_id=eq.$uid&limit=1"));if(a.length()>0){val data=a.optJSONObject(0)?.optJSONObject("data");if(data!=null)store.importJson(data)};if(store.bool("settings_sync",true))saveCloudSettings(ctx,store)}
+private fun loadCloudSettings(ctx:Context,store:SettingsStore){val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/user_settings?select=data&user_id=eq.$uid&limit=1"));if(a.length()>0){val data=a.optJSONObject(0)?.optJSONObject("data");if(data!=null)store.importJson(data)}}
 private fun saveCloudSettings(ctx:Context,store:SettingsStore):String{val uid=currentUserId(ctx);val body=JSONObject().put("user_id",uid).put("data",store.exportJson()).put("updated_at",java.time.Instant.now().toString());apiRequestWithSessionRefresh(ctx,"/rest/v1/user_settings?on_conflict=user_id","POST",body,"resolution=merge-duplicates,return=minimal");return "تم حفظ الإعدادات ومزامنتها مع حسابك."}
-private fun loadDevices(ctx:Context):List<JSONObject>{val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/user_devices?select=id,device_name,last_active,revoked,created_at&user_id=eq.$uid&order=last_active.desc"));return (0 until a.length()).mapNotNull{a.optJSONObject(it)}}
-private fun revokeDevice(ctx:Context,id:String){apiRequestWithSessionRefresh(ctx,"/rest/v1/user_devices?id=eq.${java.net.URLEncoder.encode(id,"UTF-8")}","PATCH",JSONObject().put("revoked",true),"return=minimal")}
+private fun loadDevices(ctx:Context):List<JSONObject>{val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/user_devices?select=id,device_name,last_seen_at,revoked_at,created_at&user_id=eq.$uid&order=last_seen_at.desc"));return (0 until a.length()).mapNotNull{a.optJSONObject(it)}}
+private fun revokeDevice(ctx:Context,id:String){apiRequestWithSessionRefresh(ctx,"/rest/v1/user_devices?id=eq.${java.net.URLEncoder.encode(id,"UTF-8")}","PATCH",JSONObject().put("revoked_at",java.time.Instant.now().toString()),"return=minimal")}
 private fun loadActivity(ctx:Context):List<JSONObject>{val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/account_activity?select=event,device,created_at&user_id=eq.$uid&order=created_at.desc&limit=60"));return (0 until a.length()).mapNotNull{a.optJSONObject(it)}}
 private fun loadBlocked(ctx:Context):List<JSONObject>{val uid=currentUserId(ctx);val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/blocked_users?select=blocked_id,created_at&blocker_id=eq.$uid&order=created_at.desc"));return (0 until a.length()).mapNotNull{a.optJSONObject(it)}}
 private fun blockUser(ctx:Context,id:String){require(id.matches(Regex("[0-9a-fA-F-]{36}"))){"أدخل UUID صحيحاً"};apiRequestWithSessionRefresh(ctx,"/rest/v1/blocked_users","POST",JSONObject().put("blocker_id",currentUserId(ctx)).put("blocked_id",id),"resolution=ignore-duplicates,return=minimal")}

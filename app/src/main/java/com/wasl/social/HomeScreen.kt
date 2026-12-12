@@ -18,11 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, PUBLIC_PROFILE }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, ENTITY_PROFILE, PUBLIC_PROFILE, COMPANY_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -37,17 +39,24 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
     var selectedUser by remember { mutableStateOf<WaslUser?>(null) }
     var selectedProfileId by remember { mutableStateOf<String?>(null) }
     var createdEntity by remember { mutableStateOf<WaslCreatedEntity?>(null) }
+    var selectedBot by remember { mutableStateOf<WaslBot?>(null) }
     fun showChats() { page = HomePage.CHATS }
     Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL })
+                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
-                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL })
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
-                HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
-                HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
+                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
+                HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = { page = HomePage.BOT_CHAT }, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
+                HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
+                HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
+                HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
+                HomePage.ENTITY_PROFILE -> createdEntity?.let { entity -> PublicEntityProfileScreen(entity, onBack = ::showChats, onOpenContent = { page = HomePage.ENTITY_DETAIL }) } ?: showChats()
+                HomePage.COMPANY_PROFILE -> PublicCompanyProfileScreen(onBack = ::showChats, onMessage = { page = HomePage.OFFICIAL })
                 HomePage.ENTITY_DETAIL -> createdEntity?.let { entity ->
                     val currentUserId = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wasl_session", 0).getString("user_id", null)
                     when {
@@ -57,11 +66,11 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                         else -> GroupPublicScreen(entity, onBack = ::showChats)
                     }
                 } ?: showChats()
-                HomePage.CONTACTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE }, onComment = { postId -> /* comments screen is a separate follow-up */ })
-                HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
-                HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { PublicUserProfileScreen(userId = it, onBack = { page = HomePage.CONTACTS }) } ?: showChats()
+                HomePage.CONTACTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE }, onComment = { postId -> /* comments screen is a separate follow-up */ })
+                HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
+                HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { id -> PublicUserProfileScreen(userId = id, onBack = { if (selectedUser != null) page = HomePage.SEARCH else page = HomePage.CONTACTS }, onMessage = { user -> selectedUser = user; page = HomePage.CONVERSATION }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut)
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
                 HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
@@ -70,12 +79,16 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onOfficial = { page = HomePage.OFFICIAL },
                     onCreateChannel = { page = HomePage.CREATE_CHANNEL },
                     onCreateGroup = { page = HomePage.CREATE_GROUP },
-                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }
+                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL },
+                    onOpenCompanyProfile = { page = HomePage.COMPANY_PROFILE },
+                    onOpenWaslBot = { page = HomePage.WASLBOT },
+                    onOpenBot = { selectedBot = it; page = HomePage.BOT_CHAT },
+                    onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }
                 )
             }
         }
         // إخفاء شريط التنقل الرئيسي أثناء فتح محادثة فردية.
-        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL) {
+        if (page != HomePage.CONVERSATION && page != HomePage.ENTITY_DETAIL && page != HomePage.ENTITY_PROFILE && page != HomePage.PUBLIC_PROFILE && page != HomePage.COMPANY_PROFILE && page != HomePage.SUPPORT && page != HomePage.BOT_CHAT && page != HomePage.BOT_PROFILE && page != HomePage.WASLBOT) {
             TelegramNavigation(
                 selected = when (page) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
@@ -100,7 +113,11 @@ private fun TelegramConversationList(
     onOfficial: () -> Unit,
     onCreateChannel: () -> Unit,
     onCreateGroup: () -> Unit,
-    onOpenEntity: (WaslCreatedEntity) -> Unit
+    onOpenEntity: (WaslCreatedEntity) -> Unit,
+    onOpenWaslBot: () -> Unit,
+    onOpenCompanyProfile: () -> Unit,
+    onOpenBot: (WaslBot) -> Unit,
+    onOpenUser: (WaslUser) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
@@ -126,6 +143,8 @@ private fun TelegramConversationList(
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("البحث عن الأشخاص") }, leadingIcon = { Icon(Icons.Default.PersonSearch, null) }, onClick = { menuExpanded = false; onSearch() })
+                    DropdownMenuItem(text = { Text("حساب الشركة WASL") }, leadingIcon = { Icon(Icons.Default.Verified, null) }, onClick = { menuExpanded = false; onOpenCompanyProfile() })
+                    DropdownMenuItem(text = { Text("WASLBOT • صانع البوتات") }, leadingIcon = { Icon(Icons.Default.SmartToy, null) }, onClick = { menuExpanded = false; onOpenWaslBot() })
                     DropdownMenuItem(text = { Text("الرسائل المحفوظة") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { menuExpanded = false; onSaved() })
                     DropdownMenuItem(text = { Text("جهات الاتصال") }, leadingIcon = { Icon(Icons.Default.People, null) }, onClick = { menuExpanded = false; onContacts() })
                     DropdownMenuItem(text = { Text("إنشاء قناة") }, leadingIcon = { Icon(Icons.Default.Campaign, null) }, onClick = { menuExpanded = false; onCreateChannel() })
@@ -143,6 +162,62 @@ private fun TelegramConversationList(
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
         val context = androidx.compose.ui.platform.LocalContext.current
+        val currentUserId = remember { context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty() }
+        val offlineStore = remember(context) { WaslLocalStore(context) }
+        var directPeers by remember { mutableStateOf(offlineStore.peers(currentUserId)) }
+
+        LaunchedEffect(currentUserId) {
+            directPeers = withContext(Dispatchers.IO) { offlineStore.peers(currentUserId) }
+            if (currentUserId.isNotBlank()) {
+                if (isWaslNetworkAvailable(context)) {
+                    runCatching { directPeers = syncRecentDirectChats(context, currentUserId) }
+                }
+                if (offlineStore.pending(currentUserId).isNotEmpty()) enqueueWaslOutbox(context)
+            }
+        }
+        // Sync only rows newer than the saved cursor; cached conversation rows stay visible.
+        LaunchedEffect(currentUserId) {
+            while (true) {
+                kotlinx.coroutines.delay(2500)
+                if (currentUserId.isNotBlank()) {
+                    if (isWaslNetworkAvailable(context)) {
+                        runCatching { directPeers = syncRecentDirectChats(context, currentUserId) }
+                    }
+                    if (offlineStore.pending(currentUserId).isNotEmpty()) enqueueWaslOutbox(context)
+                }
+            }
+        }
+
+        var ownedBots by remember(currentUserId) {
+            val cached = runCatching {
+                val raw = context.getSharedPreferences("wasl_bots_cache", 0).getString(currentUserId, null)
+                if (raw.isNullOrBlank()) emptyList() else {
+                    val array = org.json.JSONArray(raw)
+                    (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { WaslBot.from(it) } }
+                }
+            }.getOrDefault(emptyList())
+            mutableStateOf(cached)
+        }
+        LaunchedEffect(currentUserId) {
+            suspend fun loadBots() {
+                if (currentUserId.isBlank() || !isWaslNetworkAvailable(context)) return
+                runCatching { withContext(Dispatchers.IO) { parseWaslBots(botRequest(context, "list").toString()) } }
+                    .onSuccess { loaded ->
+                        ownedBots = loaded
+                        val cache = org.json.JSONArray()
+                        loaded.forEach { bot -> cache.put(org.json.JSONObject()
+                            .put("id", bot.id).put("name", bot.name).put("username", bot.username)
+                            .put("description", bot.description).put("avatar_url", bot.avatarUrl)
+                            .put("public_link", bot.publicLink).put("is_verified", bot.isVerified)
+                            .put("enabled", bot.enabled)) }
+                        context.getSharedPreferences("wasl_bots_cache", 0).edit()
+                            .putString(currentUserId, cache.toString()).apply()
+                    }
+            }
+            loadBots()
+            while (true) { kotlinx.coroutines.delay(7000); loadBots() }
+        }
+
         var channelRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         var groupRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         LaunchedEffect(Unit) {
@@ -182,18 +257,36 @@ private fun TelegramConversationList(
             } catch (_: Exception) { channelRows = emptyList(); groupRows = emptyList() }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(directPeers, key = { "direct-" + it.id }) { peer ->
+                TelegramConversationRow(
+                    peer.fullName.ifBlank { peer.username },
+                    peer.lastMessage.ifBlank { "@${peer.username}" },
+                    peer.lastMessageAt.substringAfter('T').take(5),
+                    onClick = { onOpenUser(peer.asUser()) }
+                )
+            }
+            if (directPeers.isNotEmpty()) item {
+                HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
+            }
             items(channelRows, key = { "channel-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { onOpenEntity(entity) })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", avatarUrl = entity.avatarUrl, avatarLetter = entity.title.take(1), onClick = { onOpenEntity(entity) })
             }
             items(groupRows, key = { "group-" + it.id }) { entity ->
-                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", onClick = { onOpenEntity(entity) })
+                TelegramConversationRow(entity.title, entity.description.ifBlank { "مجموعة" }, "", avatarUrl = entity.avatarUrl, avatarLetter = entity.title.take(1), onClick = { onOpenEntity(entity) })
             }
+            item {
+                TelegramConversationRow("WASLBOT", "صانع البوتات الرسمي والموثّق في WASL", "", verified = true, onClick = onOpenWaslBot)
+            }
+            items(ownedBots, key = { "owned-bot-" + it.id }) { bot ->
+                TelegramConversationRow(bot.name, "@${bot.username} • بوت", "", verified = bot.isVerified, avatarUrl = bot.avatarUrl, avatarLetter = bot.name.take(1), onClick = { onOpenBot(bot) })
+            }
+            item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
                 TelegramConversationRow("الرسائل المحفوظة", "مساحتك الخاصة لحفظ الرسائل والصور والملفات", "", saved = true, onClick = onSaved)
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
-                TelegramConversationRow("WASL Official", "مرحباً بك في وَصْل! تابع تحديثات التطبيق ورسائل الأمان.", "الآن", verified = true, onClick = onOfficial)
+                TelegramConversationRow("WASL", "الحساب الرسمي للشركة • التحديثات والأمان", "الآن", verified = true, onClick = onOpenCompanyProfile)
             }
             item { HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp) }
             item {
@@ -208,12 +301,13 @@ private fun TelegramConversationList(
 @Composable
 private fun TelegramConversationRow(
     title: String, subtitle: String, time: String,
-    saved: Boolean = false, verified: Boolean = false, onClick: () -> Unit
+    saved: Boolean = false, verified: Boolean = false, avatarUrl: String? = null, avatarLetter: String? = null, onClick: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(TgBlue), contentAlignment = Alignment.Center) {
             if (saved) Icon(Icons.Default.Bookmark, null, tint = Color.White, modifier = Modifier.size(28.dp))
-            else Text("W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            else if (!avatarUrl.isNullOrBlank()) AsyncImage(model = avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(avatarLetter?.takeIf { it.isNotBlank() } ?: "W", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {

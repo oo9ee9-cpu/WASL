@@ -1,12 +1,13 @@
 package com.wasl.social
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,8 +18,10 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun GroupOwnerScreen(entity: WaslCreatedEntity, onBack: () -> Unit) {
+    var showProfile by remember(entity.id) { mutableStateOf(false) }
+    if (showProfile) { PublicEntityProfileScreen(entity, onBack = { showProfile = false }, onOpenContent = { showProfile = false }); return }
     Column(Modifier.fillMaxSize().background(Color(0xFF0F1B2A))) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF16263A)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF16263A)).clickable { showProfile = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
             Text("إدارة المجموعة", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }

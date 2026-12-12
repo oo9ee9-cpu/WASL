@@ -69,6 +69,7 @@ private fun formatCount(n: Int): String = when {
 
 private data class WaslProfileData(
     val id: String,
+    val publicId: String,
     val fullName: String,
     val username: String,
     val bio: String,
@@ -109,7 +110,7 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 val result = withContext(Dispatchers.IO) {
                     val auth = JSONObject(apiGetWithSessionRefresh(context, "/auth/v1/user"))
                     val uid = auth.getString("id")
-                    val rowText = apiGetWithSessionRefresh(context, "/rest/v1/profiles?select=id,username,full_name,bio,avatar_url,birth_date,birth_date_public,theme,is_verified,posts_count,followers_count,following_count&id=eq.$uid")
+                    val rowText = apiGetWithSessionRefresh(context, "/rest/v1/profiles?select=id,public_id,username,full_name,bio,avatar_url,birth_date,birth_date_public,theme,is_verified,posts_count,followers_count,following_count&id=eq.$uid")
                     val rows = JSONArray(rowText)
                     if (rows.length() == 0) {
                         val meta = auth.optJSONObject("user_metadata") ?: JSONObject()
@@ -125,7 +126,7 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 val row = result.second ?: error("لم يتم العثور على ملف الحساب.")
                 email = auth.optString("email")
                 val p = WaslProfileData(
-                    row.optString("id"), row.optString("full_name"), row.optString("username"),
+                    row.optString("id"), row.optString("public_id"), row.optString("full_name"), row.optString("username"),
                     row.optString("bio"), row.optString("avatar_url").takeIf { it.isNotBlank() },
                     row.optString("birth_date").takeIf { it.isNotBlank() },
                     row.optBoolean("birth_date_public"), row.optString("theme").ifBlank { "sunset" },
@@ -279,6 +280,7 @@ internal fun ProfileScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 ProfileInfo("البريد الإلكتروني", email, palette)
                 ProfileInfo("اسم المستخدم", "@${p.username}", palette)
+                ProfileInfo("معرّف الحساب", p.publicId, palette)
                 ProfileInfo("تاريخ الميلاد", if (p.birthDate.isNullOrBlank()) "غير محدد" else if (p.birthPublic) p.birthDate else "خاص", palette)
                 ProfileInfo("نبذة", p.bio.ifBlank { "غير مضافة" }, palette)
                 error?.let { Text(it, color = Color(0xFFFF9AA7), modifier = Modifier.padding(8.dp)) }

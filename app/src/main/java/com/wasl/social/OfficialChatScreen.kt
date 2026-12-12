@@ -1,6 +1,7 @@
 package com.wasl.social
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ fun OfficialChatScreen(onBack: () -> Unit) {
     var official by remember { mutableStateOf<WaslUser?>(null) }
     var loading by remember { mutableStateOf(true) }
     var issue by remember { mutableStateOf<String?>(null) }
+    var showCompanyProfile by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
@@ -56,12 +58,19 @@ fun OfficialChatScreen(onBack: () -> Unit) {
 
     val user = official
     if (user != null) {
-        DirectChatScreen(user, onBack)
+        DirectChatScreen(user, onBack, profileContent = { profileBack ->
+            PublicCompanyProfileScreen(onBack = profileBack, onMessage = profileBack)
+        })
+        return
+    }
+
+    if (showCompanyProfile) {
+        PublicCompanyProfileScreen(onBack = { showCompanyProfile = false }, onMessage = { showCompanyProfile = false })
         return
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF101923)).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { showCompanyProfile = true }, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
             Box(Modifier.size(42.dp).background(Color(0xFF168DD1), CircleShape), contentAlignment = Alignment.Center) {
                 Text("W", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)

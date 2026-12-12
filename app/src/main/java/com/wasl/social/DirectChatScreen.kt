@@ -55,7 +55,8 @@ private data class DirectMessage(
     val id: String,
     val senderId: String,
     val text: String,
-    val time: String
+    val time: String,
+    val pending: Boolean = false
 )
 
 private fun formatMessageTime(value: String): String {
@@ -71,77 +72,75 @@ private fun formatMessageTime(value: String): String {
     }
 }
 
-// ---------- الشاشة الرئيسية ----------
 @Composable
 fun DirectChatScreen(
     user: WaslUser,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    profileContent: (@Composable (onBack: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val myId = remember {
         context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty()
     }
+    val localStore = remember(context) { WaslLocalStore(context) }
     val messages = remember(user.id) { mutableStateListOf<DirectMessage>() }
     var input by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(isWaslNetworkAvailable(context)) }
     var error by remember { mutableStateOf<String?>(null) }
     var showProfileScreen by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    suspend fun refreshMessages() {
-        if (myId.isBlank()) {
-            error = "انتهت جلسة الدخول. سجّل الدخول مجدداً."
-            return
-        }
-        val peer = URLEncoder.encode(user.id, "UTF-8")
-        val mine = URLEncoder.encode(myId, "UTF-8")
-        val filter = "or=(and(sender_id.eq.$mine,recipient_id.eq.$peer),and(sender_id.eq.$peer,recipient_id.eq.$mine))"
-        val raw = withContext(Dispatchers.IO) {
-            apiGetWithSessionRefresh(
-                context,
-                "/rest/v1/messages?select=id,sender_id,recipient_id,content,created_at&$filter&order=created_at.asc&limit=200"
-            )
-        }
-        val array = JSONArray(raw)
-        val loaded = (0 until array.length()).mapNotNull { index ->
-            array.optJSONObject(index)?.let { row ->
-                DirectMessage(
-                    id = row.optString("id"),
-                    senderId = row.optString("sender_id"),
-                    text = row.optString("content"),
-                    time = formatMessageTime(row.optString("created_at"))
-                )
+    suspend fun loadLocalMessages() {
+        val loaded = withContext(Dispatchers.IO) {
+            localStore.messages(myId, user.id).map { row ->
+                DirectMessage(row.localId, row.senderId, row.content,
+                    formatMessageTime(row.createdAt), row.status == "pending")
             }
         }
-        messages.clear()
-        messages.addAll(loaded)
+        if (loaded != messages.toList()) {
+            messages.clear()
+            messages.addAll(loaded)
+        }
     }
 
-    LaunchedEffect(user.id) {
-        loading = true
-        error = null
+    LaunchedEffect(user.id, myId) {
+        withContext(Dispatchers.IO) { localStore.savePeer(myId, user) }
+        loadLocalMessages()
+        loading = messages.isEmpty() && isWaslNetworkAvailable(context)
+        if (myId.isBlank()) {
+            error = "انتهت جلسة الدخول. سجّل الدخول مجدداً."
+            loading = false
+            return@LaunchedEffect
+        }
         try {
-            refreshMessages()
+            if (isWaslNetworkAvailable(context)) {
+                syncDirectConversation(context, myId, user.id)
+            }
+            if (localStore.pending(myId).isNotEmpty()) enqueueWaslOutbox(context)
+            loadLocalMessages()
+            error = null
         } catch (e: Exception) {
-            error = e.message ?: "تعذر تحميل الرسائل."
+            if (messages.isEmpty()) error = e.message ?: "لا توجد رسائل محفوظة بعد."
         } finally {
             loading = false
         }
     }
 
-    // تحديث دوري للمحادثة حتى تظهر الرسائل الجديدة دون تغيير ملفات أخرى.
-    LaunchedEffect(user.id) {
+    // Fetch only messages newer than the last locally saved server message.
+    // The chat history itself is read from SQLite and is never downloaded again.
+    LaunchedEffect(user.id, myId) {
         while (true) {
-            delay(6000)
-            try {
-                refreshMessages()
-                error = null
-            } catch (e: Exception) {
-                error = e.message ?: "تعذر تحديث المحادثة."
+            delay(2200)
+            online = isWaslNetworkAvailable(context)
+            if (online) {
+                runCatching { syncDirectConversation(context, myId, user.id) }
+                if (localStore.pending(myId).isNotEmpty()) enqueueWaslOutbox(context)
             }
+            runCatching { loadLocalMessages() }
         }
     }
 
@@ -151,82 +150,86 @@ fun DirectChatScreen(
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         if (showProfileScreen) {
-            ChatProfileScreen(user = user, onBack = { showProfileScreen = false })
+            if (profileContent != null) profileContent { showProfileScreen = false }
+            else ChatProfileScreen(user = user, onBack = { showProfileScreen = false })
         } else {
-        Column(
-            Modifier.fillMaxSize().background(BgColor)
-                .statusBarsPadding().navigationBarsPadding().imePadding()
-        ) {
-            ChatTopBar(
-                name = user.fullName.ifBlank { user.username },
-                username = user.username,
-                onBack = onBack,
-                onCall = {},
-                onVideoCall = {},
-                onMore = { showMoreMenu = true },
-                onOpenProfile = { showProfileScreen = true }
-            )
-
-            when {
-                loading && messages.isEmpty() -> Box(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator(color = Accent) }
-                else -> LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item { DateChip("Messages") }
-                    items(messages, key = { it.id }) { message ->
-                        MessageRow(message, isMine = message.senderId == myId)
-                    }
-                }
-            }
-
-            if (error != null) {
-                Text(
-                    error!!,
-                    color = Color(0xFFFF9292),
-                    fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+            Column(
+                Modifier.fillMaxSize().background(BgColor)
+                    .statusBarsPadding().navigationBarsPadding().imePadding()
+            ) {
+                ChatTopBar(
+                    name = user.fullName.ifBlank { user.username },
+                    username = user.username,
+                    onBack = onBack,
+                    onCall = {},
+                    onVideoCall = {},
+                    onMore = { showMoreMenu = true },
+                    onOpenProfile = { showProfileScreen = true }
                 )
-            }
 
-            ChatInputBar(
-                value = input,
-                onValueChange = { input = it },
-                onSend = {
-                    val text = input.trim()
-                    if (text.isNotEmpty() && !sending) {
-                        scope.launch {
-                            sending = true
-                            error = null
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    apiPostWithSessionRefresh(
-                                        context,
-                                        "/rest/v1/messages",
-                                        JSONObject()
-                                            .put("sender_id", myId)
-                                            .put("recipient_id", user.id)
-                                            .put("content", text)
-                                    )
-                                }
-                                input = ""
-                                refreshMessages()
-                            } catch (e: Exception) {
-                                error = e.message ?: "تعذر إرسال الرسالة."
-                            } finally {
-                                sending = false
-                            }
+                when {
+                    loading && messages.isEmpty() -> Box(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator(color = Accent) }
+                    else -> LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item { DateChip("Messages") }
+                        items(messages, key = { it.id }) { message ->
+                            MessageRow(message, isMine = message.senderId == myId)
                         }
                     }
-                },
-                sending = sending
-            )
-        }
+                }
+
+                if (!online) {
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF25384B)).padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.CloudOff, null, tint = Color(0xFFFFC66D), modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("أنت غير متصل — محادثاتك محفوظة، وستُرسل الرسائل تلقائياً عند عودة الإنترنت.", color = Color(0xFFFFD99B), fontSize = 11.sp)
+                    }
+                }
+                if (error != null && messages.isEmpty()) {
+                    Text(error!!, color = Color(0xFFFF9292), fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp))
+                }
+
+                ChatInputBar(
+                    value = input,
+                    onValueChange = { input = it },
+                    onSend = {
+                        val text = input.trim()
+                        if (text.isNotEmpty() && !sending && myId.isNotBlank()) {
+                            scope.launch {
+                                sending = true
+                                error = null
+                                val localId = java.util.UUID.randomUUID().toString()
+                                val createdAt = java.time.Instant.now().toString()
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        localStore.saveMessage(myId, user.id, localId, null,
+                                            myId, user.id, text, createdAt, "pending")
+                                    }
+                                    input = ""
+                                    loadLocalMessages()
+                                    enqueueWaslOutbox(context)
+                                } catch (e: Exception) {
+                                    error = e.message ?: "تعذر حفظ الرسالة على الجهاز."
+                                } finally {
+                                    sending = false
+                                }
+                            }
+                        }
+                    },
+                    sending = sending
+                )
+            }
         }
         if (showMoreMenu) {
             ChatMoreOptionsSheet(
@@ -324,7 +327,11 @@ private fun MessageRow(message: DirectMessage, isMine: Boolean) {
                 Text(message.time, color = SubText, fontSize = 11.sp)
                 if (isMine) {
                     Spacer(Modifier.width(3.dp))
-                    Icon(Icons.Default.DoneAll, null, tint = Accent, modifier = Modifier.size(15.dp))
+                    if (message.pending) {
+                        Icon(Icons.Default.Schedule, null, tint = Color(0xFFFFC66D), modifier = Modifier.size(13.dp))
+                    } else {
+                        Icon(Icons.Default.DoneAll, null, tint = Accent, modifier = Modifier.size(15.dp))
+                    }
                 }
             }
         }
