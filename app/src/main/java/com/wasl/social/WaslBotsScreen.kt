@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -490,6 +491,7 @@ internal fun WaslBotFatherScreen(
 @Composable
 internal fun WaslBotChatScreen(bot: WaslBot, onBack: () -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val messages = remember(bot.id) { mutableStateListOf<JSONObject>() }
     var input by remember { mutableStateOf("") }
@@ -532,6 +534,11 @@ internal fun WaslBotChatScreen(bot: WaslBot, onBack: () -> Unit) {
                     if (bot.isVerified) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Verified, null, tint = BotBlue, modifier = Modifier.size(16.dp)) }
                 }
                 Text("@${bot.username} • بوت", color = BotMuted, fontSize = 11.sp)
+                if (bot.description.isNotBlank()) Text(bot.description, color = BotMuted, fontSize = 10.sp, maxLines = 1)
+                bot.publicLink?.let { link ->
+                    Text(link, color = BotBlue, fontSize = 10.sp, maxLines = 1,
+                        modifier = Modifier.clickable { runCatching { uriHandler.openUri(link) } })
+                }
             }
         }
         if (loading && messages.isEmpty()) {

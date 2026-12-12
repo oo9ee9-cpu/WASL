@@ -16,7 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,7 +120,7 @@ internal fun UserSearchScreen(
                 if (systemBotMatch || bots.isNotEmpty()) item { Text("البوتات", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold) }
                 if (systemBotMatch) item { SearchResultRow("WASLBOT", "@WASLBOT • صانع البوتات • موثّق", onClick = { onOpenBot(WaslBot.SYSTEM) }) }
                 items(bots, key = { "bot-" + it.id }) { bot ->
-                    SearchResultRow(bot.name, "@${bot.username} • بوت" + if (bot.isVerified) " • موثّق" else "", onClick = { onOpenBot(bot) })
+                    SearchResultRow(bot.name, "@${bot.username} • بوت" + if (bot.isVerified) " • موثّق" else "", avatarUrl = bot.avatarUrl, onClick = { onOpenBot(bot) })
                 }
                 if (users.isNotEmpty()) item { Text("الأشخاص", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold) }
                 items(users, key = { "user-" + it.id }) { user ->
@@ -134,14 +136,15 @@ internal fun UserSearchScreen(
 }
 
 @Composable
-private fun SearchResultRow(title: String, subtitle: String, onClick: () -> Unit) {
+private fun SearchResultRow(title: String, subtitle: String, avatarUrl: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF202D3C)).clickable(onClick = onClick).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF247FC1)), contentAlignment = Alignment.Center) {
-            Text(title.firstOrNull()?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.Bold)
+            if (!avatarUrl.isNullOrBlank()) AsyncImage(model = avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(title.firstOrNull()?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
