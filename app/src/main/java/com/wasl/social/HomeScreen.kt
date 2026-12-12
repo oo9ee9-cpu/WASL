@@ -47,10 +47,10 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
-                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
-                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_PROFILE })
+                HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
                 HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = ::showChats, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
                 HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
