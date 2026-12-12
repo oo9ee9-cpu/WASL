@@ -161,11 +161,181 @@ private fun copyPost(ctx:Context,id:String){(ctx.getSystemService(Context.CLIPBO
 
 @Composable
 internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((WaslUser)->Unit)?=null) {
-    CosmicPublicUserProfileScreen(userId = userId, onBack = onBack, onMessage = onMessage)
+ val ctx=LocalContext.current
+ val scope=rememberCoroutineScope()
+ val myId=remember{ctx.getSharedPreferences("wasl_session",0).getString("user_id","").orEmpty()}
+ var name by remember(userId){mutableStateOf("")}
+ var username by remember(userId){mutableStateOf("")}
+ var bio by remember(userId){mutableStateOf("")}
+ var avatar by remember(userId){mutableStateOf<String?>(null)}
+ var publicId by remember(userId){mutableStateOf("")}
+ var verified by remember(userId){mutableStateOf(false)}
+ var posts by remember(userId){mutableIntStateOf(0)}
+ var followers by remember(userId){mutableIntStateOf(0)}
+ var followingCount by remember(userId){mutableIntStateOf(0)}
+ var isFollowing by remember(userId){mutableStateOf(false)}
+ var loading by remember(userId){mutableStateOf(true)}
+ var followBusy by remember{mutableStateOf(false)}
+ var error by remember(userId){mutableStateOf<String?>(null)}
+
+ suspend fun refreshProfile() {
+  withContext(Dispatchers.IO) {
+   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,public_id,full_name,username,bio,avatar_url,is_verified,posts_count&id=eq.$userId&limit=1"))
+   val row=rows.optJSONObject(0)?:throw IllegalStateException("لم يتم العثور على المستخدم")
+   name=row.optString("full_name"); username=row.optString("username"); bio=row.optString("bio")
+   avatar=row.optString("avatar_url").takeIf{it.isNotBlank() && it!="null"}
+   publicId=row.optString("public_id"); verified=row.optBoolean("is_verified"); posts=row.optInt("posts_count")
+   val followersRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=follower_id&following_id=eq.$userId"))
+   val followingRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$userId"))
+   followers=followersRows.length(); followingCount=followingRows.length()
+   isFollowing=myId.isNotBlank() && (0 until followingRows.length()).any { followingRows.optJSONObject(it)?.optString("following_id")==userId }
+  }
+ }
+ LaunchedEffect(userId) { try { refreshProfile() } catch(e:Exception) { error=e.message } finally { loading=false } }
+
+ fun toggleFollow() {
+  if(followBusy || myId.isBlank() || myId==userId) return
+  scope.launch {
+   followBusy=true; error=null
+   val wasFollowing=isFollowing
+   isFollowing=!wasFollowing
+   followers=(followers + if(wasFollowing) -1 else 1).coerceAtLeast(0)
+   try {
+    withContext(Dispatchers.IO) {
+     if(wasFollowing) apiRequest(ctx,"/rest/v1/follows?follower_id=eq.$myId&following_id=eq.$userId","DELETE")
+     else apiPostWithSessionRefresh(ctx,"/rest/v1/follows",JSONObject().put("follower_id",myId).put("following_id",userId))
+    }
+    refreshProfile()
+   } catch(e:Exception) {
+    isFollowing=wasFollowing
+    followers=(followers + if(wasFollowing) 1 else -1).coerceAtLeast(0)
+    error=e.message ?: "تعذر تحديث المتابعة"
+   } finally { followBusy=false }
+  }
+ }
+
+ val base=Color(0xFF050814); val white=Color(0xFFF4F7FF); val muted=Color(0xFF9AA6C0)
+ val cyan=Color(0xFF4DD0E1); val purple=Color(0xFF9B7BFF); val gold=Color(0xFFE8B25C)
+ Column(Modifier.fillMaxSize().background(base).statusBarsPadding()) {
+  Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=10.dp).clip(RoundedCornerShape(30.dp))
+   .background(Brush.horizontalGradient(listOf(Color(0xFF222B43),Color(0xFF171A31))))
+   .padding(horizontal=13.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+   Icon(Icons.AutoMirrored.Filled.ArrowBack,null,tint=white,modifier=Modifier.clickable(onClick=onBack))
+   Spacer(Modifier.width(13.dp)); Text("الملف الشخصي",color=white,fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   Icon(Icons.Default.Settings,null,tint=white,modifier=Modifier.padding(horizontal=9.dp).clickable { Toast.makeText(ctx,"الإعدادات",Toast.LENGTH_SHORT).show() })
+   Icon(Icons.Default.MoreHoriz,null,tint=white,modifier=Modifier.clickable { Toast.makeText(ctx,"خيارات الملف الشخصي",Toast.LENGTH_SHORT).show() })
+  }
+  when {
+   loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=cyan)}
+   error!=null && name.isBlank() -> Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(error.orEmpty(),color=Color(0xFFFF9292));TextButton(onClick=onBack){Text("رجوع")}}
+   else -> androidx.compose.foundation.lazy.LazyColumn(
+    Modifier.fillMaxSize(),
+    contentPadding=PaddingValues(horizontal=18.dp,vertical=15.dp),
+    horizontalAlignment=Alignment.CenterHorizontally
+   ) {
+    item {
+     Box(Modifier.fillMaxWidth()) {
+      Column(Modifier.fillMaxWidth().padding(top=63.dp).clip(RoundedCornerShape(28.dp))
+       .background(Brush.linearGradient(listOf(Color(0xFF202B46),Color(0xFF151B30),Color(0xFF202B46))))
+       .padding(horizontal=16.dp).padding(top=78.dp,bottom=20.dp),
+       horizontalAlignment=Alignment.CenterHorizontally) {
+       Text(name.ifBlank{username},color=white,fontSize=34.sp,fontWeight=FontWeight.Bold)
+       Text("@$username",color=cyan,fontSize=20.sp)
+       Spacer(Modifier.height(25.dp))
+       if(myId!=userId) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1.15f).height(54.dp).clip(RoundedCornerShape(28.dp))
+         .background(if(isFollowing) Brush.horizontalGradient(listOf(Color(0xFF35425C),Color(0xFF252D45))) else Brush.horizontalGradient(listOf(Color(0xFF2DD4E8),Color(0xFF8B5CF6))))
+         .clickable(enabled=!followBusy && myId.isNotBlank(),onClick=::toggleFollow).padding(horizontal=9.dp),
+         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+         if(followBusy) CircularProgressIndicator(Modifier.size(19.dp),color=white,strokeWidth=2.dp)
+         else Icon(if(isFollowing) Icons.Default.PersonRemove else Icons.Default.PersonAdd,null,tint=white)
+         Spacer(Modifier.width(7.dp));Text(if(isFollowing)"إلغاء المتابعة" else "متابعة",color=white,fontSize=15.sp,fontWeight=FontWeight.Bold)
+        }
+        Row(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(28.dp))
+         .background(Color(0xFF34364F)).clickable { onMessage?.invoke(WaslUser(userId,username,name,avatar)) }
+         .padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+         Icon(Icons.Default.ChatBubbleOutline,null,tint=white);Spacer(Modifier.width(7.dp));Text("مراسلة",color=white,fontSize=16.sp,fontWeight=FontWeight.Bold)
+        }
+        Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF34364F)).clickable {
+         val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+         cm.setPrimaryClip(android.content.ClipData.newPlainText("WASL profile","@$username"))
+         Toast.makeText(ctx,"تم نسخ اسم المستخدم",Toast.LENGTH_SHORT).show()
+        },contentAlignment=Alignment.Center){Icon(Icons.Default.QrCode2,null,tint=cyan,modifier=Modifier.size(27.dp))}
+       }
+      }
+      Box(Modifier.align(Alignment.TopCenter).size(148.dp),contentAlignment=Alignment.Center) {
+       Canvas(Modifier.fillMaxSize()) {
+        val c=Offset(size.width/2,size.height/2); val r=size.minDimension*.46f
+        drawCircle(Brush.radialGradient(listOf(Color(0x77E8B25C),Color(0x449B7BFF),Color.Transparent),c,r),r,c)
+        drawCircle(Brush.linearGradient(listOf(gold,Color.White,purple)),r*.92f,c,style=Stroke(3.dp.toPx()))
+        drawOval(Brush.linearGradient(listOf(cyan,purple,gold)),topLeft=Offset(c.x-r*1.35f,c.y-r*.34f),size=Size(r*2.7f,r*.68f),style=Stroke(2.dp.toPx()))
+       }
+       Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF18213C)).border(3.dp,Brush.linearGradient(listOf(gold,Color.White,purple)),CircleShape),contentAlignment=Alignment.Center) {
+        if(avatar!=null) AsyncImage(avatar,null,modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+        else Text(name.take(1).ifBlank{"?"},color=white,fontSize=43.sp,fontWeight=FontWeight.Bold)
+       }
+       if(verified) Icon(Icons.Default.Verified,null,tint=Color(0xFF45C8F4),modifier=Modifier.align(Alignment.BottomEnd).size(34.dp))
+      }
+     }
+     Spacer(Modifier.height(20.dp))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+      CosmicStat("يتابع",followingCount,cyan,Modifier.weight(1f))
+      CosmicStat("متابع",followers,purple,Modifier.weight(1f))
+      CosmicStat("منشور",posts,gold,Modifier.weight(1f))
+     }
+     Spacer(Modifier.height(26.dp))
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+      Box(Modifier.width(34.dp).height(9.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(cyan,purple))))
+      Spacer(Modifier.width(10.dp));Text("المعلومات العامة",color=white,fontSize=21.sp,fontWeight=FontWeight.Bold)
+     }
+     Spacer(Modifier.height(14.dp))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+      CosmicInfo("اسم المستخدم","@$username",Icons.Default.AlternateEmail,Modifier.weight(1f),ctx)
+      CosmicInfo("الاسم",name,Icons.Default.Person,Modifier.weight(1f),ctx)
+     }
+     Spacer(Modifier.height(11.dp))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+      CosmicInfo("معرّف الحساب",publicId,Icons.Default.Badge,Modifier.weight(1f),ctx)
+      CosmicInfo("نوع الحساب",if(verified)"حساب موثّق" else "حساب شخصي",Icons.Default.Verified,Modifier.weight(1f),ctx)
+     }
+     if(bio.isNotBlank()) {
+      Spacer(Modifier.height(11.dp))
+      Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1B2439)).padding(15.dp)) {
+       Text("نبذة",color=muted,fontSize=13.sp);Spacer(Modifier.height(6.dp));Text(bio,color=white,fontSize=16.sp)
+      }
+     }
+     error?.let { Text(it,color=Color(0xFFFF9292),fontSize=12.sp,modifier=Modifier.padding(top=10.dp)) }
+     Spacer(Modifier.height(25.dp))
+    }
+   }
+  }
+ }
 }
 
-private fun PublicProfileInfoCard(label:String,value:String){
- Column(Modifier.fillMaxWidth().padding(vertical=4.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1B2B3D)).padding(14.dp)){
-  Text(label,color=Color(0xFF9AAABD),fontSize=11.sp);Spacer(Modifier.height(4.dp));Text(value,color=Color.White,fontSize=14.sp)
+@Composable
+private fun CosmicStat(label:String,value:Int,accent:Color,modifier:Modifier) {
+ Column(modifier.height(112.dp).clip(RoundedCornerShape(22.dp))
+  .background(Brush.verticalGradient(listOf(accent.copy(alpha=.16f),Color(0xFF171A2D))))
+  .border(1.3.dp,Brush.linearGradient(listOf(accent,accent.copy(alpha=.25f))),RoundedCornerShape(22.dp))
+  .padding(14.dp),verticalArrangement=Arrangement.SpaceBetween) {
+  Text(value.toString(),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
+  Text(label,color=Color(0xFFB0B8CC),fontSize=14.sp)
+ }
+}
+
+@Composable
+private fun CosmicInfo(label:String,value:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier,ctx:Context) {
+ Row(modifier.height(106.dp).clip(RoundedCornerShape(20.dp))
+  .background(Color(0xFF192236)).border(1.dp,Color(0x445F7C9F),RoundedCornerShape(20.dp))
+  .padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+  Column(Modifier.weight(1f)) { Text(label,color=Color(0xFF9AA6C0),fontSize=12.sp);Spacer(Modifier.height(8.dp));Text(value.ifBlank{"—"},color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2) }
+  Column(horizontalAlignment=Alignment.CenterHorizontally) {
+   Box(Modifier.size(39.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0x5550D7E8),Color(0x559B7BFF)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color(0xFF79D9F1),modifier=Modifier.size(23.dp))}
+   Spacer(Modifier.height(8.dp))
+   Icon(Icons.Default.ContentCopy,null,tint=Color(0xFF9AA6C0),modifier=Modifier.size(17.dp).clickable {
+    val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label,value));Toast.makeText(ctx,"تم النسخ",Toast.LENGTH_SHORT).show()
+   })
+  }
  }
 }
