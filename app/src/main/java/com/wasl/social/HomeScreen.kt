@@ -66,8 +66,8 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                         else -> GroupPublicScreen(entity, onBack = ::showChats)
                     }
                 } ?: showChats()
-                HomePage.CONTACTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE }, onComment = { postId -> /* comments screen is a separate follow-up */ })
-                HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
+                HomePage.CONTACTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE }, onComment = { postId -> /* comments screen is a separate follow-up */ })
+                HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
                 HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { id -> PublicUserProfileScreen(userId = id, onBack = { if (selectedUser != null) page = HomePage.SEARCH else page = HomePage.CONTACTS }, onMessage = { user -> selectedUser = user; page = HomePage.CONVERSATION }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
                 HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
