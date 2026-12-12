@@ -44,10 +44,10 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().background(TgBackground).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; selectedProfileId = it.id; page = HomePage.PUBLIC_PROFILE }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_PROFILE }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
+                HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
-                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; selectedProfileId = it.id; page = HomePage.PUBLIC_PROFILE }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_PROFILE }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
+                    ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_PROFILE } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
                 HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_PROFILE })
@@ -79,10 +79,10 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onOfficial = { page = HomePage.OFFICIAL },
                     onCreateChannel = { page = HomePage.CREATE_CHANNEL },
                     onCreateGroup = { page = HomePage.CREATE_GROUP },
-                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_PROFILE },
+                    onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL },
                     onOpenCompanyProfile = { page = HomePage.COMPANY_PROFILE },
                     onOpenWaslBot = { page = HomePage.WASLBOT },
-                    onOpenBot = { selectedBot = it; page = HomePage.BOT_PROFILE },
+                    onOpenBot = { selectedBot = it; page = HomePage.BOT_CHAT },
                     onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }
                 )
             }
