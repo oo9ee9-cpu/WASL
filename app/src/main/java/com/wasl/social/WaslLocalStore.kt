@@ -89,6 +89,7 @@ internal class WaslLocalStore(context: Context) :
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("api_cache", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.delete("api_cache", "updated_at < ?", arrayOf((System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000).toString()))
     }
 
     fun getCursor(ownerId: String, scope: String): String? =
