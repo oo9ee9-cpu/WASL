@@ -31,11 +31,37 @@ private val localOnly=setOf(SK.LOCK_PIN_HASH,SK.LOCK_PIN_SALT,SK.PROXY_HOST,SK.P
 class SettingsStore(context:Context){
  private val prefs=context.applicationContext.getSharedPreferences("wasl_settings",Context.MODE_PRIVATE)
  private val flow=MutableStateFlow(0); val tick=flow.asStateFlow()
- fun bool(k:String,d:Boolean=false)=prefs.getBoolean(k,d)
- fun str(k:String,d:String="")=prefs.getString(k,d)?:d
- fun int(k:String,d:Int=0)=prefs.getInt(k,d)
- fun long(k:String,d:Long=0L)=prefs.getLong(k,d)
- fun float(k:String,d:Float=0f)=prefs.getFloat(k,d)
+ // Read through SharedPreferences.all instead of typed getters: older app versions
+ // may have stored a setting using a different primitive type. Android's typed
+ // getters throw ClassCastException in that case and used to crash this screen.
+ fun bool(k:String,d:Boolean=false):Boolean=when(val v=prefs.all[k]){
+  is Boolean->v
+  is Number->v.toInt()!=0
+  is String->when(v.lowercase()){ "true","1","yes"->true; "false","0","no"->false; else->d }
+  else->d
+ }
+ fun str(k:String,d:String=""):String=when(val v=prefs.all[k]){
+  is String->v
+  is Boolean,is Number->v.toString()
+  else->d
+ }
+ fun int(k:String,d:Int=0):Int=when(val v=prefs.all[k]){
+  is Number->v.toInt()
+  is String->v.toIntOrNull()?:d
+  is Boolean->if(v)1 else 0
+  else->d
+ }
+ fun long(k:String,d:Long=0L):Long=when(val v=prefs.all[k]){
+  is Number->v.toLong()
+  is String->v.toLongOrNull()?:d
+  is Boolean->if(v)1L else 0L
+  else->d
+ }
+ fun float(k:String,d:Float=0f):Float=when(val v=prefs.all[k]){
+  is Number->v.toFloat()
+  is String->v.toFloatOrNull()?:d
+  else->d
+ }
  fun put(k:String,v:Any){val e=prefs.edit();when(v){is Boolean->e.putBoolean(k,v);is String->e.putString(k,v);is Int->e.putInt(k,v);is Long->e.putLong(k,v);is Float->e.putFloat(k,v);else->return};e.apply();flow.value++}
  fun list(k:String)=runCatching{val a=JSONArray(str(k,"[]"));List(a.length()){a.getString(it)}}.getOrDefault(emptyList())
  fun putList(k:String,v:List<String>)=put(k,JSONArray(v).toString())

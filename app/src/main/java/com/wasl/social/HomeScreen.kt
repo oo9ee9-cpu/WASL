@@ -75,7 +75,8 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     onCreateChannel = { page = HomePage.CREATE_CHANNEL },
                     onCreateGroup = { page = HomePage.CREATE_GROUP },
                     onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL },
-                    onOpenWaslBot = { page = HomePage.WASLBOT }
+                    onOpenWaslBot = { page = HomePage.WASLBOT },
+                    onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }
                 )
             }
         }
@@ -106,7 +107,8 @@ private fun TelegramConversationList(
     onCreateChannel: () -> Unit,
     onCreateGroup: () -> Unit,
     onOpenEntity: (WaslCreatedEntity) -> Unit,
-    onOpenWaslBot: () -> Unit
+    onOpenWaslBot: () -> Unit,
+    onOpenUser: (WaslUser) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(TgBackground)) {
@@ -150,6 +152,32 @@ private fun TelegramConversationList(
             Icon(Icons.Default.Search, contentDescription = null, tint = TgMuted, modifier = Modifier.size(21.dp))
         }
         val context = androidx.compose.ui.platform.LocalContext.current
+        val currentUserId = remember { context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty() }
+        val offlineStore = remember(context) { WaslLocalStore(context) }
+        var directPeers by remember { mutableStateOf(offlineStore.peers(currentUserId)) }
+
+        LaunchedEffect(currentUserId) {
+            directPeers = withContext(Dispatchers.IO) { offlineStore.peers(currentUserId) }
+            if (currentUserId.isNotBlank()) {
+                if (isWaslNetworkAvailable(context)) {
+                    runCatching { directPeers = syncRecentDirectChats(context, currentUserId) }
+                }
+                if (offlineStore.pending(currentUserId).isNotEmpty()) enqueueWaslOutbox(context)
+            }
+        }
+        // Sync only rows newer than the saved cursor; cached conversation rows stay visible.
+        LaunchedEffect(currentUserId) {
+            while (true) {
+                kotlinx.coroutines.delay(2500)
+                if (currentUserId.isNotBlank()) {
+                    if (isWaslNetworkAvailable(context)) {
+                        runCatching { directPeers = syncRecentDirectChats(context, currentUserId) }
+                    }
+                    if (offlineStore.pending(currentUserId).isNotEmpty()) enqueueWaslOutbox(context)
+                }
+            }
+        }
+
         var channelRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         var groupRows by remember { mutableStateOf<List<WaslCreatedEntity>>(emptyList()) }
         LaunchedEffect(Unit) {
@@ -189,6 +217,17 @@ private fun TelegramConversationList(
             } catch (_: Exception) { channelRows = emptyList(); groupRows = emptyList() }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(directPeers, key = { "direct-" + it.id }) { peer ->
+                TelegramConversationRow(
+                    peer.fullName.ifBlank { peer.username },
+                    peer.lastMessage.ifBlank { "@${peer.username}" },
+                    peer.lastMessageAt.substringAfter('T').take(5),
+                    onClick = { onOpenUser(peer.asUser()) }
+                )
+            }
+            if (directPeers.isNotEmpty()) item {
+                HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
+            }
             items(channelRows, key = { "channel-" + it.id }) { entity ->
                 TelegramConversationRow(entity.title, entity.description.ifBlank { "قناة" }, "", onClick = { onOpenEntity(entity) })
             }
