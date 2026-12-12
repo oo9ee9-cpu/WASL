@@ -159,6 +159,8 @@ private fun WaslApp() {
         MaterialTheme(colorScheme = scheme) {
             if (authenticated) {
                 HomeScreen(onSignOut = {
+                    val ownerId = context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty()
+                    if (ownerId.isNotBlank()) runCatching { WaslLocalStore(context).clearOwner(ownerId) }
                     context.getSharedPreferences("wasl_session", 0).edit().clear().apply()
                     authenticated = false
                 })
