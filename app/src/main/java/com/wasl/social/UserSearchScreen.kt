@@ -16,7 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,18 +35,21 @@ private data class WaslSearchEntity(val entity: WaslCreatedEntity, val subtitle:
 internal fun UserSearchScreen(
     onBack: () -> Unit,
     onOpenUser: (WaslUser) -> Unit,
-    onOpenEntity: (WaslCreatedEntity) -> Unit = {}
+    onOpenEntity: (WaslCreatedEntity) -> Unit = {},
+    onOpenBot: (WaslBot) -> Unit = {}
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var users by remember { mutableStateOf(emptyList<WaslUser>()) }
     var entities by remember { mutableStateOf(emptyList<WaslSearchEntity>()) }
+    var bots by remember { mutableStateOf(emptyList<WaslBot>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(query) {
         users = emptyList()
         entities = emptyList()
+        bots = emptyList()
         error = null
         val q = query.trim().removePrefix("@").trim()
         if (q.length < 2) { loading = false; return@LaunchedEffect }
@@ -76,10 +81,12 @@ internal fun UserSearchScreen(
                         "مجموعة عامة"
                     )
                 } }
-                Triple(foundUsers, foundChannels + foundGroups, Unit)
+                val foundBots = runCatching { parseWaslBots(botRequest(context, "search", JSONObject().put("query", q)).toString()) }.getOrDefault(emptyList())
+                Triple(foundUsers, foundChannels + foundGroups, foundBots)
             }
             users = result.first
             entities = result.second
+            bots = result.third
         } catch (e: Exception) {
             error = e.message ?: "حدث خطأ أثناء البحث. حاول مرة أخرى."
         } finally { loading = false }
@@ -107,8 +114,14 @@ internal fun UserSearchScreen(
             query.trim().removePrefix("@").length < 2 -> Text("اكتب حرفين على الأقل للبحث.", color = Color(0xFFAAB7C7))
             loading -> CircularProgressIndicator(color = Color(0xFF35A9F5), modifier = Modifier.align(Alignment.CenterHorizontally))
             error != null -> Text(error!!, color = Color(0xFFFF9292))
-            users.isEmpty() && entities.isEmpty() -> Text("لا توجد نتائج مطابقة.", color = Color(0xFFAAB7C7))
+            users.isEmpty() && entities.isEmpty() && bots.isEmpty() && !("waslbot".contains(query.trim().removePrefix("@"), true)) -> Text("لا توجد نتائج مطابقة.", color = Color(0xFFAAB7C7))
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val systemBotMatch = "waslbot".contains(query.trim().removePrefix("@"), true)
+                if (systemBotMatch || bots.isNotEmpty()) item { Text("البوتات", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold) }
+                if (systemBotMatch) item { SearchResultRow("WASLBOT", "@WASLBOT • صانع البوتات • موثّق", onClick = { onOpenBot(WaslBot.SYSTEM) }) }
+                items(bots, key = { "bot-" + it.id }) { bot ->
+                    SearchResultRow(bot.name, "@${bot.username} • بوت" + if (bot.isVerified) " • موثّق" else "", avatarUrl = bot.avatarUrl, onClick = { onOpenBot(bot) })
+                }
                 if (users.isNotEmpty()) item { Text("الأشخاص", color = Color(0xFF4FA3E0), fontWeight = FontWeight.Bold) }
                 items(users, key = { "user-" + it.id }) { user ->
                     SearchResultRow(user.fullName.ifBlank { user.username }, "@${user.username}", onClick = { onOpenUser(user) })
@@ -123,14 +136,15 @@ internal fun UserSearchScreen(
 }
 
 @Composable
-private fun SearchResultRow(title: String, subtitle: String, onClick: () -> Unit) {
+private fun SearchResultRow(title: String, subtitle: String, avatarUrl: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF202D3C)).clickable(onClick = onClick).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF247FC1)), contentAlignment = Alignment.Center) {
-            Text(title.firstOrNull()?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.Bold)
+            if (!avatarUrl.isNullOrBlank()) AsyncImage(model = avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(title.firstOrNull()?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
