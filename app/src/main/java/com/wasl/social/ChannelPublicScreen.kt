@@ -1,6 +1,7 @@
 package com.wasl.social
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,6 +58,12 @@ internal fun ChannelPublicScreen(entity: WaslCreatedEntity, onBack: () -> Unit) 
     var joining by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var posts by remember(entity.id) { mutableStateOf<List<LiveChannelPost>>(emptyList()) }
+    var showProfile by remember(entity.id) { mutableStateOf(false) }
+
+    if (showProfile) {
+        PublicEntityProfileScreen(entity, onBack = { showProfile = false }, onOpenContent = { showProfile = false })
+        return
+    }
 
     fun refresh() {
         scope.launch {
@@ -93,7 +100,7 @@ internal fun ChannelPublicScreen(entity: WaslCreatedEntity, onBack: () -> Unit) 
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ChannelBgTop, ChannelBgBottom)))) {
         Row(
-            Modifier.fillMaxWidth().shadow(6.dp).background(ChannelBar).padding(horizontal = 6.dp, vertical = 9.dp),
+            Modifier.fillMaxWidth().shadow(6.dp).background(ChannelBar).clickable { showProfile = true }.padding(horizontal = 6.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
