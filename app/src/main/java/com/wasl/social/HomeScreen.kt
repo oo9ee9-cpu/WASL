@@ -183,12 +183,31 @@ private fun TelegramConversationList(
             }
         }
 
-        var ownedBots by remember { mutableStateOf<List<WaslBot>>(emptyList()) }
+        var ownedBots by remember(currentUserId) {
+            val cached = runCatching {
+                val raw = context.getSharedPreferences("wasl_bots_cache", 0).getString(currentUserId, null)
+                if (raw.isNullOrBlank()) emptyList() else {
+                    val array = org.json.JSONArray(raw)
+                    (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { WaslBot.from(it) } }
+                }
+            }.getOrDefault(emptyList())
+            mutableStateOf(cached)
+        }
         LaunchedEffect(currentUserId) {
             suspend fun loadBots() {
                 if (currentUserId.isBlank() || !isWaslNetworkAvailable(context)) return
                 runCatching { withContext(Dispatchers.IO) { parseWaslBots(botRequest(context, "list").toString()) } }
-                    .onSuccess { ownedBots = it }
+                    .onSuccess { loaded ->
+                        ownedBots = loaded
+                        val cache = org.json.JSONArray()
+                        loaded.forEach { bot -> cache.put(org.json.JSONObject()
+                            .put("id", bot.id).put("name", bot.name).put("username", bot.username)
+                            .put("description", bot.description).put("avatar_url", bot.avatarUrl)
+                            .put("public_link", bot.publicLink).put("is_verified", bot.isVerified)
+                            .put("enabled", bot.enabled)) }
+                        context.getSharedPreferences("wasl_bots_cache", 0).edit()
+                            .putString(currentUserId, cache.toString()).apply()
+                    }
             }
             loadBots()
             while (true) { kotlinx.coroutines.delay(7000); loadBots() }
