@@ -111,32 +111,9 @@ internal fun apiPostWithSessionRefresh(context: Context, path: String, body: JSO
     throw IllegalStateException("تعذر إكمال البحث. حاول مرة أخرى.")
 }
 
-internal fun apiRequest(context: Context, path: String, method: String = "GET", body: JSONObject? = null): String {
-    val prefs = context.getSharedPreferences("wasl_session", 0)
-    val access = prefs.getString("access_token", null) ?: throw IllegalStateException("سجل الدخول أولاً.")
-    val conn = (URL(WASL_URL + path).openConnection() as HttpURLConnection).apply {
-        requestMethod = method
-        connectTimeout = 12000
-        readTimeout = 16000
-        setRequestProperty("apikey", WASL_ANON)
-        setRequestProperty("Authorization", "Bearer $access")
-        setRequestProperty("Accept", "application/json")
-        if (body != null) {
-            setRequestProperty("Content-Type", "application/json")
-            doOutput = true
-        }
-    }
-    try {
-        if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        val (code, raw) = readResponse(conn)
-        if (code !in 200..299) {
-            val obj = runCatching { JSONObject(raw) }.getOrNull()
-            throw IllegalStateException(obj?.optString("error")?.takeIf { it.isNotBlank() }
-                ?: obj?.optString("message")?.takeIf { it.isNotBlank() } ?: "تعذر الاتصال بالخادم ($code).")
-        }
-        return raw
-    } finally { conn.disconnect() }
-}
+internal fun apiRequest(context: Context, path: String, method: String = "GET", body: JSONObject? = null): String =
+    apiRequestWithSessionRefresh(context, path, method, body)
+
 
 data class WaslUser(val id: String, val username: String, val fullName: String, val avatarUrl: String?)
 
