@@ -51,7 +51,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
                 HomePage.SUPPORT -> SupportChatScreen(onBack = ::showChats)
                 HomePage.WASLBOT -> WaslBotFatherScreen(onBack = ::showChats, onOpenBotChat = { selectedBot = it; page = HomePage.BOT_CHAT })
-                HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = ::showChats, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
+                HomePage.BOT_PROFILE -> selectedBot?.let { WaslBotPublicProfileScreen(it, onBack = { page = HomePage.BOT_CHAT }, onMessage = { page = HomePage.BOT_CHAT }) } ?: showChats()
                 HomePage.BOT_CHAT -> selectedBot?.let { WaslBotChatScreen(it, onBack = ::showChats, onOpenProfile = { page = HomePage.BOT_PROFILE }) } ?: showChats()
                 HomePage.CREATE_CHANNEL -> CreateChannelScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
                 HomePage.CREATE_GROUP -> CreateGroupScreen(onBack = ::showChats) { createdEntity = it; page = HomePage.ENTITY_PROFILE }
