@@ -24,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -187,8 +191,9 @@ internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((W
    publicId=row.optString("public_id"); verified=row.optBoolean("is_verified"); posts=row.optInt("posts_count")
    val followersRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=follower_id&following_id=eq.$userId"))
    val followingRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$userId"))
+   val myFollowRows=if(myId.isBlank()) JSONArray() else JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$myId&following_id=eq.$userId"))
    followers=followersRows.length(); followingCount=followingRows.length()
-   isFollowing=myId.isNotBlank() && (0 until followingRows.length()).any { followingRows.optJSONObject(it)?.optString("following_id")==userId }
+   isFollowing=myFollowRows.length()>0
   }
  }
  LaunchedEffect(userId) { try { refreshProfile() } catch(e:Exception) { error=e.message } finally { loading=false } }
@@ -254,7 +259,7 @@ internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((W
         Row(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(28.dp))
          .background(Color(0xFF34364F)).clickable { onMessage?.invoke(WaslUser(userId,username,name,avatar)) }
          .padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
-         Icon(Icons.Default.ChatBubbleOutline,null,tint=white);Spacer(Modifier.width(7.dp));Text("مراسلة",color=white,fontSize=16.sp,fontWeight=FontWeight.Bold)
+         Icon(Icons.Outlined.ChatBubbleOutline,null,tint=white);Spacer(Modifier.width(7.dp));Text("مراسلة",color=white,fontSize=16.sp,fontWeight=FontWeight.Bold)
         }
         Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF34364F)).clickable {
          val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -290,12 +295,12 @@ internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((W
      }
      Spacer(Modifier.height(14.dp))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-      CosmicInfo("اسم المستخدم","@$username",Icons.Default.AlternateEmail,Modifier.weight(1f),ctx)
+      CosmicInfo("اسم المستخدم","@$username",Icons.Outlined.AlternateEmail,Modifier.weight(1f),ctx)
       CosmicInfo("الاسم",name,Icons.Default.Person,Modifier.weight(1f),ctx)
      }
      Spacer(Modifier.height(11.dp))
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-      CosmicInfo("معرّف الحساب",publicId,Icons.Default.Badge,Modifier.weight(1f),ctx)
+      CosmicInfo("معرّف الحساب",publicId,Icons.Outlined.Badge,Modifier.weight(1f),ctx)
       CosmicInfo("نوع الحساب",if(verified)"حساب موثّق" else "حساب شخصي",Icons.Default.Verified,Modifier.weight(1f),ctx)
      }
      if(bio.isNotBlank()) {
