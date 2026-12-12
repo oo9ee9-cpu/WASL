@@ -47,3 +47,5 @@ A bot token is a password. Store it only on your server, never in a public repos
 - Bot replies sent with `sendMessage` appear in that user's WASL chat.
 - A created bot needs a developer-controlled service that polls `getUpdates` and sends replies with `sendMessage`; creating a bot does not automatically create that service.
 - The built-in WASLBOT account is verified. User-created bots are unverified until WASL administrators approve them.
+
+Bot profiles also display their saved public link and avatar in WASL chat and username search.
