@@ -107,6 +107,43 @@ internal fun WaslBotFatherScreen(
     val clipboard = LocalClipboardManager.current
     val userId = remember { context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty() }
     val messages = remember { mutableStateListOf<BotFatherMessage>() }
+    var historyRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(userId) {
+        val key = "botfather_history_$userId"
+        val raw = context.getSharedPreferences("wasl_botfather", 0).getString(key, null)
+        if (!raw.isNullOrBlank()) runCatching {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val row = array.optJSONObject(i) ?: continue
+                val bot = row.optJSONObject("bot")?.let { WaslBot.from(it) }
+                val botsArray = row.optJSONArray("bots") ?: JSONArray()
+                val botList = (0 until botsArray.length()).mapNotNull { j -> botsArray.optJSONObject(j)?.let(WaslBot::from) }
+                messages.add(BotFatherMessage(row.optString("text"), row.optBoolean("from_user"), null, bot, botList))
+            }
+        }
+        historyRestored = true
+    }
+    LaunchedEffect(messages.size, historyRestored) {
+        if (!historyRestored || userId.isBlank()) return@LaunchedEffect
+        val array = JSONArray()
+        messages.forEach { message ->
+            val row = JSONObject().put("text", message.text).put("from_user", message.fromUser)
+            message.bot?.let { row.put("bot", JSONObject().put("id",it.id).put("name",it.name).put("username",it.username)
+                .put("description",it.description).put("avatar_url",it.avatarUrl).put("public_link",it.publicLink)
+                .put("is_verified",it.isVerified).put("enabled",it.enabled)) }
+            if (message.bots.isNotEmpty()) {
+                val list = JSONArray()
+                message.bots.forEach { bot -> list.put(JSONObject().put("id",bot.id).put("name",bot.name).put("username",bot.username)
+                    .put("description",bot.description).put("avatar_url",bot.avatarUrl).put("public_link",bot.publicLink)
+                    .put("is_verified",bot.isVerified).put("enabled",bot.enabled)) }
+                row.put("bots", list)
+            }
+            // Bot tokens are deliberately never written to persistent chat history.
+            array.put(row)
+        }
+        context.getSharedPreferences("wasl_botfather", 0).edit()
+            .putString("botfather_history_$userId", array.toString()).apply()
+    }
     var started by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -489,7 +526,7 @@ internal fun WaslBotFatherScreen(
 }
 
 @Composable
-internal fun WaslBotChatScreen(bot: WaslBot, onBack: () -> Unit) {
+internal fun WaslBotChatScreen(bot: WaslBot, onBack: () -> Unit, onOpenProfile: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -524,7 +561,7 @@ internal fun WaslBotChatScreen(bot: WaslBot, onBack: () -> Unit) {
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
 
     Column(Modifier.fillMaxSize().background(BotBg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().height(60.dp).background(Color(0xFF202F3D)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(60.dp).background(Color(0xFF202F3D)).clickable(onClick = onOpenProfile).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
             BotAvatar(bot, 40)
             Spacer(Modifier.width(10.dp))
@@ -593,5 +630,86 @@ private fun BotAvatar(bot: WaslBot, size: Int) {
         Box(Modifier.size(size.dp).clip(CircleShape).background(BotBlue), contentAlignment = Alignment.Center) {
             Text(bot.name.firstOrNull()?.uppercase() ?: "B", color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size / 2).sp)
         }
+    }
+}
+
+
+@Composable
+internal fun WaslBotPublicProfileScreen(
+    bot: WaslBot,
+    onBack: () -> Unit,
+    onMessage: () -> Unit
+) {
+    val uriHandler = LocalUriHandler.current
+    Column(Modifier.fillMaxSize().background(BotBg).statusBarsPadding().navigationBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF202F3D)).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
+            Text("الملف العام", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(BotPanel).padding(vertical = 26.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BotAvatar(bot, 112)
+                        Spacer(Modifier.height(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(bot.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            if (bot.isVerified) {
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.Default.Verified, null, tint = BotBlue, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text("@${bot.username}", color = BotBlue, fontSize = 15.sp)
+                        Text("بوت على WASL", color = BotMuted, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(onClick = onMessage, modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BotBlue),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Default.Chat, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("بدء المحادثة")
+                }
+                Spacer(Modifier.height(22.dp))
+                Text("معلومات عامة", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                PublicBotInfoRow("النوع", "بوت")
+                PublicBotInfoRow("اسم المستخدم", "@${bot.username}")
+                PublicBotInfoRow("حالة الحساب", if (bot.enabled) "نشط" else "غير متاح")
+                PublicBotInfoRow("التوثيق", if (bot.isVerified) "حساب موثّق" else "غير موثّق")
+                if (bot.description.isNotBlank()) PublicBotInfoRow("نبذة", bot.description)
+                bot.publicLink?.let { link ->
+                    PublicBotInfoRow("الرابط العام", link)
+                    TextButton(onClick = { runCatching { uriHandler.openUri(link) } }) {
+                        Icon(Icons.Default.OpenInNew, null, tint = BotBlue)
+                        Spacer(Modifier.width(6.dp))
+                        Text("فتح الرابط", color = BotBlue)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("تظهر هنا المعلومات العامة فقط. لا يتم عرض رمز البوت أو بيانات مالكه الخاصة.",
+                    color = BotMuted, fontSize = 11.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun PublicBotInfoRow(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+        .background(BotPanel).padding(horizontal = 15.dp, vertical = 12.dp)) {
+        Text(label, color = BotMuted, fontSize = 11.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(value, color = Color.White, fontSize = 14.sp)
     }
 }
