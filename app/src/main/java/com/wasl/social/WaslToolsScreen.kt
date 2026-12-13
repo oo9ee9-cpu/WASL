@@ -3,6 +3,8 @@ package com.wasl.social
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -66,7 +68,7 @@ fun WaslToolsScreen(onBack: () -> Unit) {
                 if(query.isNotEmpty()) IconButton(onClick={query=""},modifier=Modifier.size(24.dp)){Icon(Icons.Default.Close,null,tint=Color.LightGray)}
             }
             Spacer(Modifier.height(13.dp))
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 waslToolCategories.take(4).forEach { cat -> FilterChip(selected=category==cat,onClick={category=cat},label={Text(cat,fontSize=11.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF176B9B),selectedLabelColor=Color.White,containerColor=Color(0xFF24384D),labelColor=Color(0xFFB8C8D8))) }
             }
             Spacer(Modifier.height(7.dp))
