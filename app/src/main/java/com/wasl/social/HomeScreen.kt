@@ -46,7 +46,17 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             when (page) {
                 HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
-                HomePage.TOOLS -> WaslToolsScreen(onBack = ::showChats)
+                HomePage.TOOLS -> WaslToolsScreen(
+                    onBack = ::showChats,
+                    onOpenSaved = { page = HomePage.SAVED },
+                    onOpenProfile = { page = HomePage.PROFILE },
+                    onOpenSettings = { page = HomePage.SETTINGS },
+                    onOpenPosts = { page = HomePage.POSTS },
+                    onOpenCalls = { page = HomePage.CALLS },
+                    onOpenSearch = { page = HomePage.SEARCH },
+                    onCreateChannel = { page = HomePage.CREATE_CHANNEL },
+                    onCreateGroup = { page = HomePage.CREATE_GROUP }
+                )
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
