@@ -53,7 +53,7 @@ private val SGROUPS=listOf(
  SG("المتقدم والمطورون","الأداء والميزات التجريبية",Icons.Default.Tune,listOf(Triple("الميزات التجريبية","labs_enabled",false),Triple("وضع الأجهزة الضعيفة","low_ram",false),Triple("المتصفح الداخلي","in_app_browser",true)))
 )
 
-@Composable fun SettingsScreen(onBack:()->Unit,onSignOut:()->Unit,onOpenSupport:()->Unit){
+@Composable fun SettingsScreen(onBack:()->Unit,onSignOut:()->Unit,onOpenSupport:()->Unit,onOpenTools:()->Unit = {}){
  val ctx=LocalContext.current
  val store=LocalSettings.current
  val settingsRevision by store.tick.collectAsState()
@@ -123,6 +123,7 @@ private val SGROUPS=listOf(
   if(page==null)Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(15.dp)){
    Card(colors=CardDefaults.cardColors(containerColor=c.card),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("إعدادات الحساب",color=c.sub);Text("تحكّم كامل بتجربتك في WASL",color=c.text,fontSize=19.sp,fontWeight=FontWeight.Bold);Text("تُحفظ الإعدادات على الجهاز ويمكن مزامنتها مع حسابك.",color=c.sub,fontSize=12.sp)}}
    Spacer(Modifier.height(12.dp))
+   Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(15.dp)).clickable{onOpenTools()}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.GridView,null,tint=c.accent,modifier=Modifier.size(27.dp));Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text("مركز الأدوات",color=c.text,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Text("جميع أدوات WASL في مكان واحد",color=c.sub,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=c.sub)}
    SGROUPS.forEach{g->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(15.dp)).clickable{page=g}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(g.icon,null,tint=c.accent,modifier=Modifier.size(27.dp));Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text(g.title,color=c.text,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Text(g.sub,color=c.sub,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
    listOf("الأجهزة النشطة" to "devices","سجل نشاط الحساب" to "activity","المستخدمون المحظورون" to "blocked","طلبات الميزات والتصويت" to "features","الدعم الفني" to "support","الإبلاغ عن خطأ" to "bug","إعدادات التطبيق والتحديثات" to "config","تصدير الإعدادات" to "export","طلب التوثيق" to "verify","مسح كل المحادثات" to "clear_chats","حذف الحساب نهائياً" to "delete_account","حول WASL" to "about").forEach{(label,id)->Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(c.card,RoundedCornerShape(13.dp)).clickable{if(id=="support")onOpenSupport() else {showAction=id;input="";input2="";if(id=="devices")runTask{devices=loadDevices(ctx);"تم تحديث قائمة الأجهزة."} else if(id=="activity")runTask{activity=loadActivity(ctx);"تم تحديث سجل النشاط."}}}.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=if(id=="delete_account")c.danger else c.text,modifier=Modifier.weight(1f));Icon(Icons.Default.ChevronRight,null,tint=c.sub)}}
    OutlinedButton(onClick=onSignOut,modifier=Modifier.fillMaxWidth().padding(top=10.dp)){Text("تسجيل الخروج",color=c.accent)}
