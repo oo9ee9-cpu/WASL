@@ -24,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, ENTITY_PROFILE, PUBLIC_PROFILE, COMPANY_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, ENTITY_PROFILE, PUBLIC_PROFILE, COMPANY_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE, TOOLS }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -46,6 +46,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             when (page) {
                 HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
+                HomePage.TOOLS -> WaslToolsScreen(onBack = ::showChats)
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
@@ -94,12 +95,14 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
                     HomePage.SETTINGS -> 2
                     HomePage.PROFILE -> 3
+                    HomePage.TOOLS -> 4
                     else -> 0
                 },
                 onChats = ::showChats,
                 onContacts = { page = HomePage.CONTACTS },
                 onSettings = { page = HomePage.SETTINGS },
-                onProfile = { page = HomePage.PROFILE }
+                onProfile = { page = HomePage.PROFILE },
+                onTools = { page = HomePage.TOOLS }
             )
         }
     }
@@ -327,7 +330,7 @@ private fun TelegramConversationRow(
 }
 
 @Composable
-private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit, onProfile: () -> Unit) {
+private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit, onProfile: () -> Unit, onTools: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 4.dp).height(62.dp)
@@ -338,6 +341,7 @@ private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: (
         TelegramNavigationItem(Icons.Default.DynamicFeed, "المنشورات", selected == 1, onContacts)
         TelegramNavigationItem(Icons.Default.Settings, "الإعدادات", selected == 2, onSettings)
         TelegramNavigationItem(Icons.Default.AccountCircle, "الملف الشخصي", selected == 3, onProfile)
+        TelegramNavigationItem(Icons.Default.GridView, "الأدوات", selected == 4, onTools)
     }
 }
 
