@@ -140,16 +140,20 @@ private fun NewPostDialog(onClose:()->Unit,onDone:()->Unit){
 }
 
 private fun getPosts(ctx:Context,uid:String):List<WaslPost>{
- val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/posts?select=id,user_id,content,media_urls&visibility=eq.public&order=created_at.desc&limit=80"))
+ val a=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/posts?select=id,user_id,content,media_urls,likes_count,comments_count&visibility=eq.public&order=created_at.desc&limit=80"))
  val userIds=(0 until a.length()).mapNotNull{a.optJSONObject(it)?.optString("user_id")}.distinct()
  val profiles=mutableMapOf<String,JSONObject>()
  if(userIds.isNotEmpty()){val b=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,full_name,avatar_url&id=in.("+userIds.joinToString(",")+")"));for(i in 0 until b.length())b.optJSONObject(i)?.let{profiles[it.optString("id")]=it}}
- val likes=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/post_likes?select=post_id,user_id"));val comments=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/post_comments?select=post_id"))
- val counts=mutableMapOf<String,Int>();val cc=mutableMapOf<String,Int>();val mine=mutableSetOf<String>()
- for(i in 0 until likes.length())likes.optJSONObject(i)?.let{val id=it.optString("post_id");counts[id]=(counts[id]?:0)+1;if(it.optString("user_id")==uid)mine.add(id)}
- for(i in 0 until comments.length())comments.optJSONObject(i)?.let{val id=it.optString("post_id");cc[id]=(cc[id]?:0)+1}
+ val mine=mutableSetOf<String>()
+ if(uid.isNotBlank() && a.length()>0){
+  val ids=(0 until a.length()).mapNotNull{a.optJSONObject(it)?.optString("id")?.takeIf{v->v.isNotBlank()}}
+  if(ids.isNotEmpty()){
+   val likedRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/post_likes?select=post_id&user_id=eq.$uid&post_id=in.("+ids.joinToString(",")+")"))
+   for(i in 0 until likedRows.length())likedRows.optJSONObject(i)?.let{mine.add(it.optString("post_id"))}
+  }
+ }
  return (0 until a.length()).mapNotNull{i->val r=a.optJSONObject(i)?:return@mapNotNull null;val id=r.optString("id");val user=r.optString("user_id");val p=profiles[user]?:JSONObject()
-  WaslPost(id,user,p.optString("full_name").ifBlank{"مستخدم"},p.optString("avatar_url").takeIf{it.isNotBlank()},r.optString("content"),r.optJSONArray("media_urls")?.optString(0)?.takeIf{it.isNotBlank()&&it!="null"},counts[id]?:0,cc[id]?:0,id in mine)}
+  WaslPost(id,user,p.optString("full_name").ifBlank{"مستخدم"},p.optString("avatar_url").takeIf{it.isNotBlank()},r.optString("content"),r.optJSONArray("media_urls")?.optString(0)?.takeIf{it.isNotBlank()&&it!="null"},r.optInt("likes_count"),r.optInt("comments_count"),id in mine)}
 }
 private fun toggleLike(ctx:Context,p:WaslPost,uid:String){if(p.liked)apiRequest(ctx,"/rest/v1/post_likes?post_id=eq."+p.id+"&user_id=eq."+uid,"DELETE")else apiPostWithSessionRefresh(ctx,"/rest/v1/post_likes",JSONObject().put("post_id",p.id).put("user_id",uid))}
 private fun uploadMedia(ctx:Context,uid:String,uri:Uri):String{
@@ -185,15 +189,14 @@ internal fun PublicUserProfileScreen(userId:String,onBack:()->Unit,onMessage:((W
 
  suspend fun refreshProfile() {
   withContext(Dispatchers.IO) {
-   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,public_id,full_name,username,bio,avatar_url,is_verified,posts_count&id=eq.$userId&limit=1"))
+   val rows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/profiles?select=id,public_id,full_name,username,bio,avatar_url,is_verified,posts_count,followers_count,following_count&id=eq.$userId&limit=1"))
    val row=rows.optJSONObject(0)?:throw IllegalStateException("لم يتم العثور على المستخدم")
    name=row.optString("full_name"); username=row.optString("username"); bio=row.optString("bio")
    avatar=row.optString("avatar_url").takeIf{it.isNotBlank() && it!="null"}
    publicId=row.optString("public_id"); verified=row.optBoolean("is_verified"); posts=row.optInt("posts_count")
-   val followersRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=follower_id&following_id=eq.$userId"))
-   val followingRows=JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$userId"))
-   val myFollowRows=if(myId.isBlank()) JSONArray() else JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$myId&following_id=eq.$userId"))
-   followers=followersRows.length(); followingCount=followingRows.length()
+   followers=row.optInt("followers_count")
+   followingCount=row.optInt("following_count")
+   val myFollowRows=if(myId.isBlank()) JSONArray() else JSONArray(apiGetWithSessionRefresh(ctx,"/rest/v1/follows?select=following_id&follower_id=eq.$myId&following_id=eq.$userId&limit=1"))
    isFollowing=myFollowRows.length()>0
   }
  }
