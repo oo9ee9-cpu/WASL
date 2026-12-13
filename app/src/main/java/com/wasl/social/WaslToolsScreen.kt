@@ -56,7 +56,7 @@ fun WaslToolsScreen(onBack: () -> Unit, onOpenSaved: () -> Unit, onOpenProfile: 
             "الرسائل المحفوظة" -> onOpenSaved()
             "تعديل الملف الشخصي" -> onOpenProfile()
             "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات" -> onOpenSettings()
-            "المكالمات" -> onOpenCalls()
+            "إنشاء منشور" -> onOpenPosts()
             "البحث عن الأشخاص" -> onOpenSearch()
             "إنشاء قناة" -> onCreateChannel()
             "إنشاء مجموعة" -> onCreateGroup()
