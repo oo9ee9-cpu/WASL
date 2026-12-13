@@ -81,7 +81,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
                 HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { id -> PublicUserProfileScreen(userId = id, onBack = { if (selectedUser != null) page = HomePage.SEARCH else page = HomePage.CONTACTS }, onMessage = { user -> selectedUser = user; page = HomePage.CONVERSATION }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT }, onOpenTools = { page = HomePage.TOOLS })
                 HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
@@ -105,7 +105,6 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                     HomePage.CONTACTS, HomePage.POSTS -> 1
                     HomePage.SETTINGS -> 2
                     HomePage.PROFILE -> 3
-                    HomePage.TOOLS -> 4
                     else -> 0
                 },
                 onChats = ::showChats,
@@ -340,7 +339,7 @@ private fun TelegramConversationRow(
 }
 
 @Composable
-private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit, onProfile: () -> Unit, onTools: () -> Unit) {
+private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: () -> Unit, onSettings: () -> Unit, onProfile: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(TgBackground).navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 4.dp).height(62.dp)
@@ -351,7 +350,6 @@ private fun TelegramNavigation(selected: Int, onChats: () -> Unit, onContacts: (
         TelegramNavigationItem(Icons.Default.DynamicFeed, "المنشورات", selected == 1, onContacts)
         TelegramNavigationItem(Icons.Default.Settings, "الإعدادات", selected == 2, onSettings)
         TelegramNavigationItem(Icons.Default.AccountCircle, "الملف الشخصي", selected == 3, onProfile)
-        TelegramNavigationItem(Icons.Default.GridView, "الأدوات", selected == 4, onTools)
     }
 }
 
