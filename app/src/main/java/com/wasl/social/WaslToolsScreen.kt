@@ -49,14 +49,13 @@ fun WaslToolsScreen(onBack: () -> Unit, onOpenSaved: () -> Unit, onOpenProfile: 
     var category by remember { mutableStateOf("الكل") }
     var selected by remember { mutableStateOf<WaslTool?>(null) }
     val visible = tools.filter { (category == "الكل" || it.category == category) && (query.isBlank() || it.name.contains(query, true)) }
-    fun isAvailable(name: String) = name in setOf("الرسائل المحفوظة", "تعديل الملف الشخصي", "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات", "إنشاء منشور", "المكالمات", "البحث عن الأشخاص", "إنشاء قناة", "إنشاء مجموعة")
+    fun isAvailable(name: String) = name in setOf("الرسائل المحفوظة", "تعديل الملف الشخصي", "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات", "المكالمات", "البحث عن الأشخاص", "إنشاء قناة", "إنشاء مجموعة")
     fun openTool(name: String) {
         selected = null
         when (name) {
             "الرسائل المحفوظة" -> onOpenSaved()
             "تعديل الملف الشخصي" -> onOpenProfile()
             "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات" -> onOpenSettings()
-            "إنشاء منشور" -> onOpenPosts()
             "المكالمات" -> onOpenCalls()
             "البحث عن الأشخاص" -> onOpenSearch()
             "إنشاء قناة" -> onCreateChannel()
@@ -97,7 +96,7 @@ fun WaslToolsScreen(onBack: () -> Unit, onOpenSaved: () -> Unit, onOpenProfile: 
         LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.weight(1f).padding(horizontal=13.dp),contentPadding=PaddingValues(bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(visible) { tool ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(Color(0xFF263D56),Color(0xFF1A2A40)))).clickable{ if (isAvailable(tool.name)) openTool(tool.name) else selected=tool }.padding(14.dp)) {
-                    Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x2235B8F4)),contentAlignment=Alignment.Center){Icon(waslToolIcons[waslToolCategories.indexOf(tool.category).coerceIn(0,9)],null,tint=Color(0xFF67C9FF))}
+                    Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x2235B8F4)),contentAlignment=Alignment.Center){Icon(waslToolIcons[(waslToolCategories.indexOf(tool.category) - 1).coerceIn(0,9)],null,tint=Color(0xFF67C9FF))}
                     Spacer(Modifier.height(10.dp))
                     Text(tool.name,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=2,minLines=2)
                     Text(tool.category,color=Color(0xFF9FB4CB),fontSize=10.sp)
