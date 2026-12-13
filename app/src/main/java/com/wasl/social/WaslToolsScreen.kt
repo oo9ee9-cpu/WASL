@@ -43,12 +43,26 @@ private val waslToolCategoryForIndex: (Int) -> String = { i -> when(i/20){0->"ا
 private val waslToolIcons = listOf(Icons.Default.Chat,Icons.Default.Send,Icons.Default.Image,Icons.Default.Person,Icons.Default.Security,Icons.Default.Groups,Icons.Default.AutoAwesome,Icons.Default.DynamicFeed,Icons.Default.Folder,Icons.Default.Build)
 
 @Composable
-fun WaslToolsScreen(onBack: () -> Unit) {
+fun WaslToolsScreen(onBack: () -> Unit, onOpenSaved: () -> Unit, onOpenProfile: () -> Unit, onOpenSettings: () -> Unit, onOpenPosts: () -> Unit, onOpenCalls: () -> Unit, onOpenSearch: () -> Unit, onCreateChannel: () -> Unit, onCreateGroup: () -> Unit) {
     val tools = remember { waslToolNames.mapIndexed { i, name -> WaslTool(name, "أداة من مركز WASL. سيتم تفعيل الوظيفة وربطها بالخدمة المناسبة ضمن مراحل التطوير.", waslToolCategoryForIndex(i), waslToolIcons[i/20]) } }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("الكل") }
     var selected by remember { mutableStateOf<WaslTool?>(null) }
     val visible = tools.filter { (category == "الكل" || it.category == category) && (query.isBlank() || it.name.contains(query, true)) }
+    fun isAvailable(name: String) = name in setOf("الرسائل المحفوظة", "تعديل الملف الشخصي", "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات", "إنشاء منشور", "المكالمات", "البحث عن الأشخاص", "إنشاء قناة", "إنشاء مجموعة")
+    fun openTool(name: String) {
+        selected = null
+        when (name) {
+            "الرسائل المحفوظة" -> onOpenSaved()
+            "تعديل الملف الشخصي" -> onOpenProfile()
+            "إدارة الجلسات", "إدارة الأجهزة", "إدارة الإشعارات" -> onOpenSettings()
+            "إنشاء منشور" -> onOpenPosts()
+            "المكالمات" -> onOpenCalls()
+            "البحث عن الأشخاص" -> onOpenSearch()
+            "إنشاء قناة" -> onCreateChannel()
+            "إنشاء مجموعة" -> onCreateGroup()
+        }
+    }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101A2C),Color(0xFF182B43),Color(0xFF111827))))) {
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp, vertical=14.dp), verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) { Icon(Icons.Default.ArrowBack, null, tint=Color.White) }
@@ -82,18 +96,18 @@ fun WaslToolsScreen(onBack: () -> Unit) {
         }
         LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.weight(1f).padding(horizontal=13.dp),contentPadding=PaddingValues(bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(visible) { tool ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(Color(0xFF263D56),Color(0xFF1A2A40)))).clickable{selected=tool}.padding(14.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(Color(0xFF263D56),Color(0xFF1A2A40)))).clickable{ if (isAvailable(tool.name)) openTool(tool.name) else selected=tool }.padding(14.dp)) {
                     Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x2235B8F4)),contentAlignment=Alignment.Center){Icon(waslToolIcons[waslToolCategories.indexOf(tool.category).coerceIn(0,9)],null,tint=Color(0xFF67C9FF))}
                     Spacer(Modifier.height(10.dp))
                     Text(tool.name,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=2,minLines=2)
                     Text(tool.category,color=Color(0xFF9FB4CB),fontSize=10.sp)
                     Spacer(Modifier.height(8.dp))
-                    Surface(color=Color(0x22F6B84A),shape=RoundedCornerShape(8.dp)){Text("قيد التفعيل",color=Color(0xFFFFD17A),fontSize=9.sp,modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp))}
+                    Surface(color=if (isAvailable(tool.name)) Color(0x2234D399) else Color(0x22F6B84A),shape=RoundedCornerShape(8.dp)){Text(if (isAvailable(tool.name)) "متاح • افتح الآن" else "قيد التطوير",color=if (isAvailable(tool.name)) Color(0xFF86EFAC) else Color(0xFFFFD17A),fontSize=9.sp,modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp))}
                 }
             }
         }
     }
     selected?.let { tool ->
-        AlertDialog(onDismissRequest={selected=null},containerColor=Color(0xFF1C2D43),title={Text(tool.name,color=Color.White,fontWeight=FontWeight.Bold)},text={Column{Text(tool.description,color=Color(0xFFB7C7D8));Spacer(Modifier.height(9.dp));Text("الحالة: قيد التطوير والربط",color=Color(0xFFFFD17A),fontSize=12.sp)}},confirmButton={TextButton(onClick={selected=null}){Text("حسناً",color=Color(0xFF67C9FF))}})
+        AlertDialog(onDismissRequest={selected=null},containerColor=Color(0xFF1C2D43),title={Text(tool.name,color=Color.White,fontWeight=FontWeight.Bold)},text={Column{Text(tool.description,color=Color(0xFFB7C7D8));Spacer(Modifier.height(9.dp));Text(if (isAvailable(tool.name)) "الحالة: متاحة وتفتح القسم المرتبط داخل WASL" else "الحالة: لم تُربط بعد، ولن نعرضها كميزة عاملة",color=if (isAvailable(tool.name)) Color(0xFF86EFAC) else Color(0xFFFFD17A),fontSize=12.sp)}},confirmButton={TextButton(onClick={selected=null}){Text("حسناً",color=Color(0xFF67C9FF))}})
     }
 }
