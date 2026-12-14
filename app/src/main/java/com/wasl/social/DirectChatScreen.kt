@@ -285,7 +285,9 @@ fun DirectChatScreen(
                                                 .put("body", body).put("scheduled_for", java.time.Instant.ofEpochMilli(scheduleMillis).toString())
                                                 .put("status", "pending"), "return=minimal")
                                     }
+                                    val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                                     val request = OneTimeWorkRequestBuilder<WaslScheduledDirectMessageWorker>()
+                                        .setConstraints(constraints)
                                         .setInitialDelay((scheduleMillis - System.currentTimeMillis()).coerceAtLeast(0L), java.util.concurrent.TimeUnit.MILLISECONDS)
                                         .setInputData(workDataOf("scheduled_id" to id, "sender_id" to myId, "recipient_id" to user.id, "body" to body))
                                         .build()
@@ -472,8 +474,8 @@ internal class WaslScheduledDirectMessageWorker(context: android.content.Context
         val body = inputData.getString("body").orEmpty()
         if (id.isBlank() || sender.isBlank() || recipient.isBlank() || body.isBlank()) return@withContext Result.failure()
         try {
-            apiRequestWithSessionRefresh(applicationContext, "/rest/v1/messages", "POST",
-                JSONObject().put("sender_id", sender).put("recipient_id", recipient).put("content", body), "return=minimal")
+            apiRequestWithSessionRefresh(applicationContext, "/rest/v1/messages?on_conflict=id", "POST",
+                JSONObject().put("id", id).put("sender_id", sender).put("recipient_id", recipient).put("content", body), "resolution=ignore-duplicates,return=minimal")
             apiRequestWithSessionRefresh(applicationContext, "/rest/v1/wasl_scheduled_messages?id=eq." + id,
                 "PATCH", JSONObject().put("status", "sent"), "return=minimal")
             Result.success()
