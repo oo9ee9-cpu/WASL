@@ -2,6 +2,9 @@ package com.wasl.social
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -176,6 +179,13 @@ private fun TelegramConversationList(
         val currentUserId = remember { context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty() }
         val offlineStore = remember(context) { WaslLocalStore(context) }
         var directPeers by remember { mutableStateOf(offlineStore.peers(currentUserId)) }
+        val archivePrefs = remember(context, currentUserId) { context.getSharedPreferences("wasl_chat_archive_" + currentUserId, 0) }
+        var archivedIds by remember(currentUserId) { mutableStateOf(archivePrefs.getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
+        var showArchived by remember { mutableStateOf(false) }
+        fun updateArchive(peerId: String, archived: Boolean) {
+            archivedIds = if (archived) archivedIds + peerId else archivedIds - peerId
+            archivePrefs.edit().putStringSet("ids", archivedIds.toSet()).apply()
+        }
 
         LaunchedEffect(currentUserId) {
             directPeers = withContext(Dispatchers.IO) { offlineStore.peers(currentUserId) }
@@ -267,16 +277,54 @@ private fun TelegramConversationList(
                 } else groupRows = emptyList()
             } catch (_: Exception) { channelRows = emptyList(); groupRows = emptyList() }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
-            items(directPeers, key = { "direct-" + it.id }) { peer ->
-                TelegramConversationRow(
-                    peer.fullName.ifBlank { peer.username },
-                    peer.lastMessage.ifBlank { "@${peer.username}" },
-                    peer.lastMessageAt.substringAfter('T').take(5),
-                    onClick = { onOpenUser(peer.asUser()) }
-                )
+        if (archivedIds.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().background(TgHeader).clickable { showArchived = !showArchived }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Archive, null, tint = TgBlue)
+                Spacer(Modifier.width(10.dp))
+                Text(if (showArchived) "العودة إلى المحادثات" else "المحادثات المؤرشفة", color = TgText, modifier = Modifier.weight(1f))
+                Text(archivedIds.size.toString(), color = TgMuted)
             }
-            if (directPeers.isNotEmpty()) item {
+        }
+        val visiblePeers = directPeers.filter { (it.id in archivedIds) == showArchived }
+        LazyColumn(Modifier.fillMaxSize().pointerInput(showArchived) {
+            var distance = 0f
+            detectVerticalDragGestures(
+                onVerticalDrag = { _, dragAmount ->
+                    if (!showArchived && dragAmount > 0) {
+                        distance += dragAmount
+                        if (distance > 110f) { showArchived = true; distance = 0f }
+                    } else if (dragAmount < 0) distance = 0f
+                },
+                onDragEnd = { distance = 0f },
+                onDragCancel = { distance = 0f }
+            )
+        }, contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(visiblePeers, key = { "direct-" + it.id }) { peer ->
+                Box(Modifier.fillMaxWidth().pointerInput(peer.id, showArchived) {
+                    var drag = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { _, amount -> drag += amount },
+                        onDragEnd = {
+                            if (!showArchived && drag < -90f) updateArchive(peer.id, true)
+                            if (showArchived && drag > 90f) updateArchive(peer.id, false)
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f }
+                    )
+                }) {
+                    TelegramConversationRow(
+                        peer.fullName.ifBlank { peer.username },
+                        peer.lastMessage.ifBlank { "@${peer.username}" },
+                        peer.lastMessageAt.substringAfter('T').take(5),
+                        onClick = { onOpenUser(peer.asUser()) }
+                    )
+                }
+            }
+            if (visiblePeers.isNotEmpty()) item {
                 HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
             }
             items(channelRows, key = { "channel-" + it.id }) { entity ->
