@@ -110,8 +110,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 onChats = ::showChats,
                 onContacts = { page = HomePage.CONTACTS },
                 onSettings = { page = HomePage.SETTINGS },
-                onProfile = { page = HomePage.PROFILE },
-                onTools = { page = HomePage.TOOLS }
+                onProfile = { page = HomePage.PROFILE }
             )
         }
     }
