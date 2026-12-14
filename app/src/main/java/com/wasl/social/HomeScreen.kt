@@ -2,6 +2,9 @@ package com.wasl.social
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, ENTITY_PROFILE, PUBLIC_PROFILE, COMPANY_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE }
+private enum class HomePage { CHATS, CONTACTS, POSTS, CALLS, SETTINGS, PROFILE, SEARCH, SAVED, CONVERSATION, OFFICIAL, CREATE_CHANNEL, CREATE_GROUP, ENTITY_DETAIL, ENTITY_PROFILE, PUBLIC_PROFILE, COMPANY_PROFILE, SUPPORT, WASLBOT, BOT_CHAT, BOT_PROFILE, TOOLS }
 
 private val TgBackground = Color(0xFF1E2A36)
 private val TgHeader = Color(0xFF202F3D)
@@ -46,6 +49,17 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
             when (page) {
                 HomePage.SEARCH -> UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.SAVED -> SavedMessagesScreen(onBack = ::showChats)
+                HomePage.TOOLS -> WaslToolsScreen(
+                    onBack = ::showChats,
+                    onOpenSaved = { page = HomePage.SAVED },
+                    onOpenProfile = { page = HomePage.PROFILE },
+                    onOpenSettings = { page = HomePage.SETTINGS },
+                    onOpenPosts = { page = HomePage.POSTS },
+                    onOpenCalls = { page = HomePage.CALLS },
+                    onOpenSearch = { page = HomePage.SEARCH },
+                    onCreateChannel = { page = HomePage.CREATE_CHANNEL },
+                    onCreateGroup = { page = HomePage.CREATE_GROUP }
+                )
                 HomePage.CONVERSATION -> selectedUser?.let { DirectChatScreen(it, onBack = ::showChats) }
                     ?: UserSearchScreen(onBack = ::showChats, onOpenUser = { selectedUser = it; page = HomePage.CONVERSATION }, onOpenEntity = { createdEntity = it; page = HomePage.ENTITY_DETAIL }, onOpenBot = { bot -> if (bot.id == WaslBot.SYSTEM.id) page = HomePage.WASLBOT else { selectedBot = bot; page = HomePage.BOT_CHAT } })
                 HomePage.OFFICIAL -> OfficialChatScreen(onBack = ::showChats)
@@ -70,7 +84,7 @@ fun WaslHomeScreen(onSignOut: () -> Unit) {
                 HomePage.POSTS -> PostsScreen(onBack = ::showChats, onOpenProfile = { selectedUser = null; selectedProfileId = it; page = HomePage.PUBLIC_PROFILE })
                 HomePage.PUBLIC_PROFILE -> selectedProfileId?.let { id -> PublicUserProfileScreen(userId = id, onBack = { if (selectedUser != null) page = HomePage.SEARCH else page = HomePage.CONTACTS }, onMessage = { user -> selectedUser = user; page = HomePage.CONVERSATION }) } ?: showChats()
                 HomePage.CALLS -> CallsScreen(onBack = ::showChats)
-                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT })
+                HomePage.SETTINGS -> SettingsScreen(onBack = ::showChats, onSignOut = onSignOut, onOpenSupport = { page = HomePage.SUPPORT }, onOpenTools = { page = HomePage.TOOLS })
                 HomePage.PROFILE -> ProfileScreen(onBack = ::showChats, onSignOut = onSignOut)
                 HomePage.CHATS -> TelegramConversationList(
                     onSearch = { page = HomePage.SEARCH },
@@ -165,6 +179,13 @@ private fun TelegramConversationList(
         val currentUserId = remember { context.getSharedPreferences("wasl_session", 0).getString("user_id", "").orEmpty() }
         val offlineStore = remember(context) { WaslLocalStore(context) }
         var directPeers by remember { mutableStateOf(offlineStore.peers(currentUserId)) }
+        val archivePrefs = remember(context, currentUserId) { context.getSharedPreferences("wasl_chat_archive_" + currentUserId, 0) }
+        var archivedIds by remember(currentUserId) { mutableStateOf(archivePrefs.getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
+        var showArchived by remember { mutableStateOf(false) }
+        fun updateArchive(peerId: String, archived: Boolean) {
+            archivedIds = if (archived) archivedIds + peerId else archivedIds - peerId
+            archivePrefs.edit().putStringSet("ids", archivedIds.toSet()).apply()
+        }
 
         LaunchedEffect(currentUserId) {
             directPeers = withContext(Dispatchers.IO) { offlineStore.peers(currentUserId) }
@@ -256,16 +277,54 @@ private fun TelegramConversationList(
                 } else groupRows = emptyList()
             } catch (_: Exception) { channelRows = emptyList(); groupRows = emptyList() }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 6.dp)) {
-            items(directPeers, key = { "direct-" + it.id }) { peer ->
-                TelegramConversationRow(
-                    peer.fullName.ifBlank { peer.username },
-                    peer.lastMessage.ifBlank { "@${peer.username}" },
-                    peer.lastMessageAt.substringAfter('T').take(5),
-                    onClick = { onOpenUser(peer.asUser()) }
-                )
+        if (archivedIds.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().background(TgHeader).clickable { showArchived = !showArchived }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Archive, null, tint = TgBlue)
+                Spacer(Modifier.width(10.dp))
+                Text(if (showArchived) "العودة إلى المحادثات" else "المحادثات المؤرشفة", color = TgText, modifier = Modifier.weight(1f))
+                Text(archivedIds.size.toString(), color = TgMuted)
             }
-            if (directPeers.isNotEmpty()) item {
+        }
+        val visiblePeers = directPeers.filter { (it.id in archivedIds) == showArchived }
+        LazyColumn(Modifier.fillMaxSize().pointerInput(showArchived) {
+            var distance = 0f
+            detectVerticalDragGestures(
+                onVerticalDrag = { _, dragAmount ->
+                    if (!showArchived && dragAmount > 0) {
+                        distance += dragAmount
+                        if (distance > 110f) { showArchived = true; distance = 0f }
+                    } else if (dragAmount < 0) distance = 0f
+                },
+                onDragEnd = { distance = 0f },
+                onDragCancel = { distance = 0f }
+            )
+        }, contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(visiblePeers, key = { "direct-" + it.id }) { peer ->
+                Box(Modifier.fillMaxWidth().pointerInput(peer.id, showArchived) {
+                    var drag = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { _, amount -> drag += amount },
+                        onDragEnd = {
+                            if (!showArchived && drag < -90f) updateArchive(peer.id, true)
+                            if (showArchived && drag > 90f) updateArchive(peer.id, false)
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f }
+                    )
+                }) {
+                    TelegramConversationRow(
+                        peer.fullName.ifBlank { peer.username },
+                        peer.lastMessage.ifBlank { "@${peer.username}" },
+                        peer.lastMessageAt.substringAfter('T').take(5),
+                        onClick = { onOpenUser(peer.asUser()) }
+                    )
+                }
+            }
+            if (visiblePeers.isNotEmpty()) item {
                 HorizontalDivider(Modifier.padding(start = 82.dp), color = Color(0x223E5060), thickness = 0.7.dp)
             }
             items(channelRows, key = { "channel-" + it.id }) { entity ->

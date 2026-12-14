@@ -25,6 +25,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.work.*
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import java.util.Calendar
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -92,6 +101,9 @@ fun DirectChatScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showProfileScreen by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
+    var scheduleMillis by remember { mutableLongStateOf(System.currentTimeMillis() + 60000L) }
+    var scheduleBusy by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     suspend fun loadLocalMessages() {
@@ -227,9 +239,68 @@ fun DirectChatScreen(
                             }
                         }
                     },
-                    sending = sending
+                    sending = sending,
+                    onSchedule = { showScheduleDialog = true }
                 )
             }
+        }
+        if (showScheduleDialog) {
+            val selected = Calendar.getInstance().apply { timeInMillis = scheduleMillis }
+            AlertDialog(
+                onDismissRequest = { if (!scheduleBusy) showScheduleDialog = false },
+                title = { Text("جدولة الرسالة") },
+                text = { Column {
+                    Text("اختر موعد إرسال الرسالة إلى @" + user.username, color = SubText)
+                    OutlinedButton(onClick = {
+                        val cal = Calendar.getInstance().apply { timeInMillis = scheduleMillis }
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val next = Calendar.getInstance().apply { timeInMillis = scheduleMillis }
+                            next.set(year, month, day); scheduleMillis = next.timeInMillis
+                        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("اختيار التاريخ") }
+                    OutlinedButton(onClick = {
+                        val cal = Calendar.getInstance().apply { timeInMillis = scheduleMillis }
+                        TimePickerDialog(context, { _, hour, minute ->
+                            val next = Calendar.getInstance().apply { timeInMillis = scheduleMillis }
+                            next.set(Calendar.HOUR_OF_DAY, hour); next.set(Calendar.MINUTE, minute); next.set(Calendar.SECOND, 0)
+                            scheduleMillis = next.timeInMillis
+                        }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("اختيار الوقت") }
+                    Text("الموعد: " + selected.time.toString(), color = SubText, fontSize = 12.sp)
+                    Text("الرسالة: " + input, color = SubText, fontSize = 12.sp)
+                } },
+                confirmButton = {
+                    TextButton(enabled = !scheduleBusy, onClick = {
+                        val body = input.trim()
+                        if (body.isBlank() || scheduleMillis <= System.currentTimeMillis()) {
+                            error = "اكتب رسالة واختر موعداً في المستقبل."
+                        } else {
+                            scope.launch {
+                                scheduleBusy = true
+                                try {
+                                    val id = java.util.UUID.randomUUID().toString()
+                                    withContext(Dispatchers.IO) {
+                                        apiRequestWithSessionRefresh(context, "/rest/v1/wasl_scheduled_messages", "POST",
+                                            JSONObject().put("id", id).put("user_id", myId).put("recipient_id", user.id)
+                                                .put("body", body).put("scheduled_for", java.time.Instant.ofEpochMilli(scheduleMillis).toString())
+                                                .put("status", "pending"), "return=minimal")
+                                    }
+                                    val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                                    val request = OneTimeWorkRequestBuilder<WaslScheduledDirectMessageWorker>()
+                                        .setConstraints(constraints)
+                                        .setInitialDelay((scheduleMillis - System.currentTimeMillis()).coerceAtLeast(0L), java.util.concurrent.TimeUnit.MILLISECONDS)
+                                        .setInputData(workDataOf("scheduled_id" to id, "sender_id" to myId, "recipient_id" to user.id, "body" to body))
+                                        .build()
+                                    WorkManager.getInstance(context).enqueueUniqueWork("wasl-scheduled-" + id, ExistingWorkPolicy.REPLACE, request)
+                                    input = ""; showScheduleDialog = false; error = null
+                                } catch (e: Exception) { error = e.message ?: "تعذرت جدولة الرسالة." }
+                                finally { scheduleBusy = false }
+                            }
+                        }
+                    }) { Text(if (scheduleBusy) "جارٍ الحفظ..." else "تأكيد الجدولة") }
+                },
+                dismissButton = { TextButton(onClick = { showScheduleDialog = false }) { Text("إلغاء") } }
+            )
         }
         if (showMoreMenu) {
             ChatMoreOptionsSheet(
@@ -344,7 +415,8 @@ private fun ChatInputBar(
     value: String,
     onValueChange: (String) -> Unit,
     onSend: () -> Unit,
-    sending: Boolean
+    sending: Boolean,
+    onSchedule: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().background(TopBarColor)
@@ -377,11 +449,36 @@ private fun ChatInputBar(
                 if (value.isBlank()) Icons.Default.Mic else Icons.Default.Send,
                 null,
                 tint = if (value.isBlank()) SubText else Accent,
-                modifier = Modifier.size(22.dp).clickable(enabled = value.isNotBlank() && !sending) { onSend() }
+                modifier = Modifier.size(22.dp).pointerInput(value, sending) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        if (value.isBlank() || sending) return@awaitEachGesture
+                        val released = withTimeoutOrNull(5000L) { waitForUpOrCancellation() }
+                        if (released == null) onSchedule() else if (!released.pressed) onSend()
+                    }
+                }
             )
         }
         IconButton(onClick = {}) {
             Icon(Icons.Default.Videocam, null, tint = SubText)
         }
+    }
+}
+
+internal class WaslScheduledDirectMessageWorker(context: android.content.Context, params: WorkerParameters) :
+    CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val id = inputData.getString("scheduled_id").orEmpty()
+        val sender = inputData.getString("sender_id").orEmpty()
+        val recipient = inputData.getString("recipient_id").orEmpty()
+        val body = inputData.getString("body").orEmpty()
+        if (id.isBlank() || sender.isBlank() || recipient.isBlank() || body.isBlank()) return@withContext Result.failure()
+        try {
+            apiRequestWithSessionRefresh(applicationContext, "/rest/v1/messages?on_conflict=id", "POST",
+                JSONObject().put("id", id).put("sender_id", sender).put("recipient_id", recipient).put("content", body), "resolution=ignore-duplicates,return=minimal")
+            apiRequestWithSessionRefresh(applicationContext, "/rest/v1/wasl_scheduled_messages?id=eq." + id,
+                "PATCH", JSONObject().put("status", "sent"), "return=minimal")
+            Result.success()
+        } catch (_: Exception) { Result.retry() }
     }
 }
