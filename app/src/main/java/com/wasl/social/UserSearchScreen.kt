@@ -62,27 +62,25 @@ internal fun UserSearchScreen(
                     parseUsers(apiPostWithSessionRefresh(context, "/functions/v1/user-search", JSONObject().put("query", q)))
                 }.getOrDefault(emptyList())
 
-                val channelArray = JSONArray(apiGetWithSessionRefresh(
-                    context, "/rest/v1/wasl_channels?select=id,owner_id,title,username,description,avatar_url,is_public,invite_code&is_public=eq.true&username=ilike.*$encoded*&limit=30"
+                val entityRows = JSONArray(apiRequestWithSessionRefresh(
+                    context, "/rest/v1/rpc/wasl_search_public_entities", "POST",
+                    JSONObject().put("p_query", q).put("p_kind", "all").put("p_limit", 30)
                 ))
-                val foundChannels = (0 until channelArray.length()).mapNotNull { i -> channelArray.optJSONObject(i)?.let { row ->
-                    WaslSearchEntity(
-                        WaslCreatedEntity(row.optString("id"), row.optString("title"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, true, null, WaslEntityKind.CHANNEL, row.optString("owner_id")),
-                        "قناة عامة"
-                    )
-                } }
-
-                val groupArray = JSONArray(apiGetWithSessionRefresh(
-                    context, "/rest/v1/wasl_communities?select=id,owner_id,name,username,description,avatar_url,is_public,invite_code&is_public=eq.true&username=ilike.*$encoded*&limit=30"
-                ))
-                val foundGroups = (0 until groupArray.length()).mapNotNull { i -> groupArray.optJSONObject(i)?.let { row ->
-                    WaslSearchEntity(
-                        WaslCreatedEntity(row.optString("id"), row.optString("name"), row.optString("username"), row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() }, true, null, WaslEntityKind.GROUP, row.optString("owner_id")),
-                        "مجموعة عامة"
-                    )
-                } }
+                val foundEntities = (0 until entityRows.length()).mapNotNull { i ->
+                    entityRows.optJSONObject(i)?.let { row ->
+                        val kind = if (row.optString("entity_kind") == "channel") WaslEntityKind.CHANNEL else WaslEntityKind.GROUP
+                        WaslSearchEntity(
+                            WaslCreatedEntity(
+                                row.optString("id"), row.optString("title"), row.optString("username"),
+                                row.optString("description"), row.optString("avatar_url").takeIf { it.isNotBlank() },
+                                true, null, kind, row.optString("owner_id")
+                            ),
+                            if (kind == WaslEntityKind.CHANNEL) "قناة عامة" else "مجموعة عامة"
+                        )
+                    }
+                }
                 val foundBots = runCatching { parseWaslBots(botRequest(context, "search", JSONObject().put("query", q)).toString()) }.getOrDefault(emptyList())
-                Triple(foundUsers, foundChannels + foundGroups, foundBots)
+                Triple(foundUsers, foundEntities, foundBots)
             }
             users = result.first
             entities = result.second
